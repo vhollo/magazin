@@ -198,6 +198,64 @@ function renderNagyitoHtml(img: {
 	return `<figure class="${img.align}"><img src="${img.file}" alt="${descToAltText(img.desc)}"${imgclassAttr}${bgStyle}>${figcaption}</figure>`;
 }
 
+/**
+ * MODX system-setting placeholders an editor left in a document body: `[(base_url)]` is
+ * the site root path, `[(site_url)]` the absolute site address. MODX resolves them while
+ * rendering the page, so without this rule they reach the magazin as literal text — e.g.
+ * `src="…/phpThumb.php?src=[(base_url)]assets/images/…"` in the `rendezveny/diabetes20`
+ * articles. Only these two are resolved: they are markup (URLs). `[(site_name)]` (3
+ * occurrences) and `[(email_sender)]` (1) are running text whose right fix is the MODX
+ * document itself, and silently dropping an unknown placeholder would delete content.
+ */
+const SETTING_PLACEHOLDER_RE = /\[\((base_url|site_url)\)\]/g;
+
+/** `[(base_url)]` → `/`, `[(site_url)]` → `publicBaseUrl` (both end in a slash). */
+function resolveSettingPlaceholders(html: string, publicBaseUrl: string): string {
+	const s = String(html ?? '');
+	if (!s.includes('[(')) return s;
+	return s.replace(SETTING_PLACEHOLDER_RE, (_match: string, name: string) =>
+		name === 'base_url' ? '/' : publicBaseUrl
+	);
+}
+
+/**
+ * `href`/`src` whose value is a phpThumb call, e.g.
+ * `src="assets/snippets/phpThumb/phpThumb.php?src=/assets/images/x.jpg&amp;w=320&amp;h=280"`.
+ * 83 of these sit in 35 MODX document bodies (older galleries, where the same URL is used
+ * for the `<a>` and for its thumbnail `<img>` at different `w`/`h`).
+ */
+const PHPTHUMB_ATTR_RE = /((?:href|src)=")([^"]*phpThumb\.php\?[^"]*)"/g;
+
+/**
+ * phpThumb URL → the image it resizes. `assets/snippets/phpThumb/phpThumb.php` is gone
+ * from the server (it answers 404 for every parameter set, checked 2026-12-05), while the
+ * source images under `assets/images/` are all there — so every one of these was a broken
+ * image, on the old site too. Rewriting the attribute to its `src` parameter shows the
+ * image at full size; the `w`/`h`/`f` parameters are dropped with the resizing (the article
+ * CSS scales the image, and the `rel="lightbox album"` link now points at the same file).
+ *
+ * Only a parameter that is one of our own `assets/…` paths is rewritten; anything else
+ * (a remote URL, an unresolved MODX tag) is left exactly as the editor wrote it. The
+ * result is root-relative, so the `"/assets` rule in `alapjav` makes it absolute like
+ * every other asset path. Two phpThumb URLs inside doc 905's `onmouseover`/`onmouseout`
+ * handlers are not touched: they are JavaScript in an attribute, and inline handlers in
+ * injected HTML never run anyway.
+ */
+function replacePhpThumbUrls(html: string): string {
+	const s = String(html ?? '');
+	if (!s.includes('phpThumb.php')) return s;
+	return s.replace(PHPTHUMB_ATTR_RE, (match, attr: string, url: string) => {
+		const param = url.replace(/&amp;/g, '&').match(/[?&]src=([^&]*)/)?.[1];
+		if (!param) return match;
+		// Taken as written, not decoded: the parameter is already a URL path (none of
+		// the 83 carries a percent escape, and decoding one would put a raw space or
+		// `+` into the attribute).
+		const file = param.trim();
+		if (!/^\/?assets\/[^"\s]+$/i.test(file)) return match;
+		return `${attr}/${file.replace(/^\/+/, '')}"`;
+	});
+}
+
 /** [[nagyito? …]], [[-nagyito? …-]] (MODX comment), [[!nagyito? …]] */
 const NAGYITO_TAG_RE = /\[\[[!-]?nagyito\??([\s\S]*?)(?:\]\]|-\]\])/gi;
 /** Uncached MODX tag */
@@ -485,7 +543,13 @@ export function createModxTransform(deps: ModxTransformDeps): ModxTransform {
 			.replace(/(?<=\p{N})m2(?![\p{L}\p{N}])/gu, '&nbsp;m²')
 			.replaceAll('A1c', 'A<sub>1c</sub>')
 			.replaceAll('®', '<sup>®</sup>')
-			.replaceAll('rel="external"', 'rel="noopener" target="_blank"')
+			.replaceAll('rel="external"', 'rel="noopener" target="_blank"');
+
+		// Order matters. The MODX setting placeholders go first, so that a phpThumb
+		// parameter written as `src=[(base_url)]assets/…` is a plain `assets/…` path by
+		// the time `replacePhpThumbUrls` reads it; both run before the `assets` rules, so
+		// what they leave behind becomes an absolute asset URL like any other path.
+		doc.content = replacePhpThumbUrls(resolveSettingPlaceholders(doc.content, publicBaseUrl))
 			.replaceAll('"/assets', `"${publicBaseUrl}assets`)
 			.replaceAll('"assets', `"${publicBaseUrl}assets`);
 
@@ -546,12 +610,15 @@ export function createModxTransform(deps: ModxTransformDeps): ModxTransform {
 		// turned into <br>: editors mark real breaks with <br>/<p>, and the bare newlines
 		// left in the column are soft wraps inside sentences, which must render as a space.
 		const cleanLead = (html: string) =>
-			String(html ?? '')
-				.replaceAll(comments, '')
-				.replaceAll(regexp1, '')
-				.replaceAll(regexp2, '')
-				.replaceAll(regexp3, '')
-				.replaceAll(regexp4, '')
+			resolveSettingPlaceholders(
+				String(html ?? '')
+					.replaceAll(comments, '')
+					.replaceAll(regexp1, '')
+					.replaceAll(regexp2, '')
+					.replaceAll(regexp3, '')
+					.replaceAll(regexp4, ''),
+				publicBaseUrl
+			)
 				.replace(/\r\n?/g, '\n')
 				.trim();
 		doc.introtext = cleanLead(doc.introtext);
