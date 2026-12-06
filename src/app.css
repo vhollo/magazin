@@ -368,7 +368,7 @@ article:has(> .content-header .introtext) > .j_lead {
   margin-top: 1rem;
   font-family: var(--font-display);
   font-size: 1.15rem;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.55;
   text-wrap: pretty;
   hyphens: auto;
@@ -407,7 +407,8 @@ article:has(> .content-header .introtext) > .j_lead {
 .content-header .lead blockquote {
   margin: 0.4em 0;
   padding-left: 0.75em;
-  border-left: 3px solid color-mix(in oklab, var(--color-base-content) 30%, transparent);
+  border-left: 3px solid
+    color-mix(in oklab, var(--color-base-content) 30%, transparent);
   font-style: italic;
 }
 .content-header .byline {
