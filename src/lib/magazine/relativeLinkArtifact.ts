@@ -46,6 +46,9 @@ export const LIVE_ROOT_SECTIONS = new Set([
 /** Root folder of the MODX files; everything below it is a file path. */
 export const ROOT_ASSETS_FOLDER = 'assets';
 
+/** Root of this site's own endpoints (`/api/receptsarok/…`): section names below it are real. */
+export const API_ROOT = 'api';
+
 /** Old MODX `receptsarok/{category}` folders — only ever at the root. */
 export const LEGACY_RECIPE_CATEGORIES = new Set([
 	'levesek',
@@ -62,7 +65,7 @@ export const MAGAZINE_FOLDERS = new Set(['diabetes', 'hypertonia']);
 
 export function isRelativeLinkArtifact(path: string): boolean {
 	const segments = path.split('/').filter(Boolean);
-	if (segments[0] === ROOT_ASSETS_FOLDER) return false;
+	if (segments[0] === ROOT_ASSETS_FOLDER || segments[0] === API_ROOT) return false;
 	return segments.some((segment, i) => {
 		if (i === 0 || !LIVE_ROOT_SECTIONS.has(segment)) return false;
 		const next = segments[i + 1] ?? '';

@@ -20,6 +20,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import {
+	API_ROOT,
 	LEGACY_RECIPE_CATEGORIES,
 	LIVE_ROOT_SECTIONS,
 	MAGAZINE_FOLDERS,
@@ -31,6 +32,8 @@ export const NOT_FOUND_PAGE = '/relative-link-404.html';
 /** Function name written by @sveltejs/adapter-netlify (lambda mode, split: false). */
 export const RENDER_FUNCTION = '/.netlify/functions/sveltekit-render';
 const NESTING_ROOTS = ['junior', 'rendezveny'];
+/** Root folders of this site's own routes whose paths may contain section names. */
+export const FUNCTION_ROOTS = [API_ROOT, '404'];
 
 /** MODX folders whose files stay on the MODX server (the manager too, for the editors). */
 export const MODX_FILE_FOLDERS = [ROOT_ASSETS_FOLDER, 'manager', 'favicon'];
@@ -90,6 +93,11 @@ export function buildRules(): string[] {
 	//    has to stay first. A file that exists in the publish directory (`static/assets/…`)
 	//    is served before these non-forced rules.
 	rules.push(...modxFolderRules());
+
+	// The site's own endpoints have section names below the root: `/api/receptsarok/…`, and
+	// `/404/cikkek/…`, where `[...path]` sends a missing page opened in the MODX iframe so
+	// the /404 endpoint can record it in analytics. Hand them to SvelteKit before rules 1–4.
+	for (const root of FUNCTION_ROOTS) rules.push(`/${root}/*  ${RENDER_FUNCTION}  200`);
 
 	// 1. A live root section at any position 1..MAX_INDEX, except the two real nestings.
 	for (let i = 1; i <= MAX_INDEX; i++) {
