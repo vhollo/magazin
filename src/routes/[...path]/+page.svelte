@@ -6,6 +6,8 @@
   import ContentHeader from "$lib/components/ContentHeader.svelte";
   import { bannerSlotCount } from "$lib/bannerSlots.js";
   import BannerTop from "$lib/components/BannerTop.svelte";
+  import ArchiveNotice from "$lib/components/ArchiveNotice.svelte";
+  import { isArchivedDoc } from "$lib/archiveNotice";
   import ReceptsarokWidget from "$lib/components/ReceptsarokWidget.svelte";
   import AuthorSignature from "$lib/components/AuthorSignature.svelte";
 
@@ -47,6 +49,7 @@
 
   $: doc = data.doc;
   $: docs = data.docs;
+  $: archived = Boolean(doc.id) && isArchivedDoc(doc);
   // $: console.log('docs.count', data.docs.count)
   // $: if (doc.id) console.log(doc.tv)
 
@@ -212,7 +215,10 @@
 <!-- <svelte:window bind:this={win}/> -->
 
 {#if doc.id}
-  {#if conf.top_banners.length}
+  {#if archived}
+    <!-- Untagged article older than two years: the notice takes the top banner's place. -->
+    <ArchiveNotice title={doc.title || ""} />
+  {:else if conf.top_banners.length}
     <BannerTop banners={conf.top_banners} />
   {/if}
   <ReadingLayout banners={doc.content ? prominent : []}>

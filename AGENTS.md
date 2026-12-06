@@ -772,6 +772,7 @@ document without a re-sync and lands in the SSR HTML (no hydration reflow, works
 - **Components**:
   - `Carousel`: Only on home page (`doc.path == '/'`)
   - `BannerTop`: once per page — above the header on an article, above Nav2 on a listing (it used to render twice on articles)
+  - `ArchiveNotice` (`src/lib/components/ArchiveNotice.svelte`): replaces `BannerTop` on an **archived article** — `isArchivedDoc()` in `src/lib/archiveNotice.ts`: not `isListedDoc` (no real tags), path under `cikkek/` / `junior/` / `rendezveny/`, `publishedon` more than `ARCHIVE_AGE_YEARS` (2) years ago. Such a page still renders at its URL but is listed nowhere. The notice („Archív cikk” — content may be outdated, ask your doctor) links to `/keres?q={title}` („Friss cikkek a témában”). Recent untagged pages and non-article roots (`feliratkozas`, `diaeuro-futsal/…`) keep the top banner. Decided 2026-12-06.
   - `Search`: Always shown
   - `Nav2`: Secondary navigation
   - `Cards`: For collections and related articles
@@ -1020,6 +1021,7 @@ When an eligible doc **matches an existing** recipe (redirect already resolves t
 - **`src/routes/[...path]/+layout.server.ts`**: `doc.redirect` → HTTP 308 to Receptsarok URL; missing doc → 307 to `/keres?q={path}&hianyzo=/{path}` (iframe requests: 307 to `/404/{path}`)
 - **`src/routes/[...path]/+page.server.ts`**: skips `ReceptsarokWidget` when `doc.redirect` is set
 - **Excluded from listings**: `isListedDoc()` (`src/lib/modx/collections.ts`) and article MiniSearch indexing (`scripts/lib/search-index.mjs`) skip docs with `redirect`
+- **Untagged but still rendered** (not `isListedDoc`, no redirect): article pages older than two years show `ArchiveNotice` instead of the top banner — see `isArchivedDoc()` in `src/lib/archiveNotice.ts`
 
 #### Pitfalls & maintenance
 
