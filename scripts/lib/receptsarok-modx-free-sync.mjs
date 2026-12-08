@@ -73,12 +73,24 @@ export async function applyModxLinkedRecipeFreeFlags({
       recipeChanged = true
     }
 
-    const modxId = Number.isFinite(target.modxContentId)
-      ? target.modxContentId
-      : Number(recipe.sourceModxId)
-    if (Number.isFinite(modxId) && recipe.sourceModxId !== modxId) {
+    // `sourceModxId` is set only on an unclaimed recipe. A redirect can be a fuzzy
+    // title/alias match, and several dedupe-variant articles can point at one recipe;
+    // overwriting an existing claim made the update sync treat the wrong article as the
+    // recipe's author (2024-joghurttorta, 2025-toltott-paprika, 2026-06/08).
+    const storedModxId = Number(recipe.sourceModxId)
+    const hasClaim = recipe.sourceModxId != null && Number.isFinite(storedModxId)
+    const modxId = hasClaim
+      ? storedModxId
+      : Number.isFinite(target.modxContentId)
+        ? target.modxContentId
+        : Number.NaN
+    if (!hasClaim && Number.isFinite(modxId)) {
       recipe.sourceModxId = modxId
       recipeChanged = true
+    } else if (hasClaim && Number.isFinite(target.modxContentId) && target.modxContentId !== storedModxId) {
+      console.log(
+        `  receptsarok free: ${key} keeps sourceModxId=${storedModxId} (also linked from MODX id=${target.modxContentId})`
+      )
     }
 
     if (recipeChanged) changedKeys.push(key)

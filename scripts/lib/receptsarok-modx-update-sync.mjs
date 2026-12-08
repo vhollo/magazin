@@ -3,6 +3,9 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { stringifyRecipesJson } from '../../src/lib/recipesJsonFormat.js'
 import { buildRecipeFromModxDoc, deriveSyncRecipeAuthor } from './modx-to-rs-parser.mjs'
 import { normalizeRecipeIngredientPunctuation } from './normalize-ingredient-punctuation.mjs'
+import { MIN_SHARED_INGREDIENT_RATIO, sharedIngredientRatio } from './recipe-ingredient-overlap.mjs'
+
+export { MIN_SHARED_INGREDIENT_RATIO, sharedIngredientRatio }
 
 /**
  * Fields the MODX→RS parser fully derives from the article body + pageimage. MODX is
@@ -91,6 +94,17 @@ export function buildReceptsarokRecipeUpdateForDoc(doc, { target, categoryByKey,
   }
   recipe.author = deriveSyncRecipeAuthor(doc)
   normalizeRecipeIngredientPunctuation(recipe)
+
+  // Same-dish guard: the redirect that picked `target` may be a fuzzy title/alias match
+  // to a different recipe of the same name. Patching then overwrote that recipe's
+  // instructions and image with this article's (2024-joghurttorta, 2009-toltott-paprika).
+  const overlap = sharedIngredientRatio(recipe.ingredientNames, target.ingredientNames)
+  if (overlap !== null && overlap < MIN_SHARED_INGREDIENT_RATIO) {
+    console.warn(
+      `  receptsarok update skipped: MODX id=${doc?.id} → ${year}-${id} shares ${Math.round(overlap * 100)}% of ingredients — probably a different recipe; fix its redirect`
+    )
+    return null
+  }
 
   /** @type {Record<string, unknown>} Firestore merge patch (may hold FieldValue.delete()). */
   const patch = {}

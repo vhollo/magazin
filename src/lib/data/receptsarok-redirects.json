@@ -12,8 +12,8 @@
     {
       "modxContentId": 1066,
       "path": "cikkek/diabetes/1401/orosz-falusi-zoldsegsalata",
-      "year": 2009,
-      "id": "zoldsegsalata"
+      "year": 2014,
+      "id": "orosz-falusi-zoldsegsalata"
     },
     {
       "modxContentId": 1064,
@@ -54,8 +54,8 @@
     {
       "modxContentId": 1100,
       "path": "cikkek/diabetes/1403/currys-gyomberes-rakott-csirke",
-      "year": 2022,
-      "id": "rakott-csirke"
+      "year": 2014,
+      "id": "currys-gyomberes-rakott-csirke"
     },
     {
       "modxContentId": 1101,
@@ -84,8 +84,8 @@
     {
       "modxContentId": 1290,
       "path": "cikkek/diabetes/1406/barsonyos-gyomberes-sutotokleves",
-      "year": 2015,
-      "id": "sutotokleves"
+      "year": 2014,
+      "id": "barsonyos-gyomberes-sutotokleves"
     },
     {
       "modxContentId": 1286,
@@ -126,7 +126,7 @@
     {
       "modxContentId": 1509,
       "path": "cikkek/diabetes/1506/kakaoscsiga",
-      "year": 2021,
+      "year": 2015,
       "id": "kakaoscsiga"
     },
     {
@@ -181,7 +181,7 @@
       "modxContentId": 1628,
       "path": "cikkek/diabetes/1601/tavaszi-salata",
       "year": 2016,
-      "id": "tavaszi-salata-furjtojassal"
+      "id": "tavaszi-salata"
     },
     {
       "modxContentId": 1625,
@@ -468,8 +468,8 @@
     {
       "modxContentId": 2072,
       "path": "cikkek/diabetes/1706/almas-ceklaleves",
-      "year": 2025,
-      "id": "almas-ceklaleves-fahejas-parolt-almakockakkal"
+      "year": 2017,
+      "id": "almas-ceklaleves"
     },
     {
       "modxContentId": 2075,
@@ -486,8 +486,8 @@
     {
       "modxContentId": 2074,
       "path": "cikkek/diabetes/1706/majonezes-ceklasalata",
-      "year": 2009,
-      "id": "ceklasalata"
+      "year": 2017,
+      "id": "majonezes-ceklasalata"
     },
     {
       "modxContentId": 2073,
@@ -553,7 +553,7 @@
       "modxContentId": 2219,
       "path": "cikkek/diabetes/1801/parolt-spenot-friss-sajttal",
       "year": 2018,
-      "id": "parolt-spenot"
+      "id": "parolt-spenot-friss-sajttal"
     },
     {
       "modxContentId": 2222,
@@ -1302,14 +1302,14 @@
     {
       "modxContentId": 2939,
       "path": "cikkek/diabetes/2002/toltott-csirkemell-supreme-kolbaszos-morzsaval-cukkinilecsoval-szalonnas-zoldbabbal-es-dodollevel",
-      "year": 2025,
-      "id": "dodolle"
+      "year": 2020,
+      "id": "toltott-csirkemell-supreme-kolbaszos-morzsaval-cukkinilecsoval-szalonnas-zoldbabbal-es-dodollevel"
     },
     {
       "modxContentId": 2938,
       "path": "cikkek/diabetes/2002/zoldborsokremleves-kecskesajttal",
-      "year": 2021,
-      "id": "zoldborsokremleves"
+      "year": 2020,
+      "id": "zoldborsokremleves-kecskesajttal"
     },
     {
       "modxContentId": 2983,
@@ -2694,8 +2694,8 @@
     {
       "modxContentId": 1690,
       "path": "cikkek/hypertonia/1601/vanilias-meggyleves",
-      "year": 2013,
-      "id": "meggyleves"
+      "year": 2016,
+      "id": "vanilias-meggyleves"
     },
     {
       "modxContentId": 1691,
@@ -2772,8 +2772,8 @@
     {
       "modxContentId": 2270,
       "path": "cikkek/hypertonia/1801/toltott-karalabe-kokusztejben-sutve",
-      "year": 2023,
-      "id": "toltott-karalabe"
+      "year": 2018,
+      "id": "toltott-karalabe-kokusztejben-sutve"
     },
     {
       "modxContentId": 2445,
@@ -2790,14 +2790,14 @@
     {
       "modxContentId": 2447,
       "path": "cikkek/hypertonia/1802/toltott-paprika",
-      "year": 2025,
+      "year": 2018,
       "id": "toltott-paprika"
     },
     {
       "modxContentId": 2446,
       "path": "cikkek/hypertonia/1802/vanilias-gesztenyetorta",
-      "year": 2015,
-      "id": "gesztenyetorta"
+      "year": 2018,
+      "id": "vanilias-gesztenyetorta"
     },
     {
       "modxContentId": 3485,
@@ -2905,7 +2905,7 @@
       "modxContentId": 4156,
       "path": "cikkek/hypertonia/2401/desszertek-ujragondolva/joghurttorta",
       "year": 2024,
-      "id": "joghurttorta"
+      "id": "zselatinos-joghurttorta"
     },
     {
       "modxContentId": 4148,
@@ -3000,8 +3000,8 @@
     {
       "modxContentId": 2185,
       "path": "junior/2018/cikkek/kokuszgolyo-zabpehelybol",
-      "year": 2015,
-      "id": "kokuszgolyo"
+      "year": 2018,
+      "id": "kokuszgolyo-zabpehelybol"
     },
     {
       "modxContentId": 2186,
@@ -3065,9 +3065,9 @@
     },
     {
       "modxContentId": 4510,
-      "path": "receptsarok/husetelek/gombas-pulykamell-bulgurral1",
+      "path": "receptsarok/haletelek/grillezett-lazacfile-salataval-es-furjtojassal",
       "year": 2025,
-      "id": "gombas-pulykamell-bulgurral"
+      "id": "grillezett-lazacfile-salataval-es-furjtojassal"
     },
     {
       "modxContentId": 4429,

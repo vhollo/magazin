@@ -1,4 +1,5 @@
 import { decodeHtmlEntities } from './htmlEntities.js'
+import { splitIngredientListByComma, ingredientSearchNames } from './ingredientNameParts.js'
 import { extractLinkedModxIds, linkedModxIdsForRecipe, stripLinkedRecipeBlocks } from './modxLinkedRecipes.js'
 import { extractAlairasAuthor, extractReceptjeAuthor, extractPhotoCredit } from './modxAuthor.js'
 
@@ -209,13 +210,6 @@ function parseIngredientItem(text) {
   }
   const name = tokens.slice(1).join(' ').trim() || tail
   return { text: clean, amount, unit: first, name }
-}
-
-function splitIngredientListByComma(text) {
-  return String(text ?? '')
-    .split(/,(?=\s)/)
-    .map((chunk) => chunk.trim())
-    .filter(Boolean)
 }
 
 function mergeSplitDecimalIngredientLines(lines) {
@@ -1143,7 +1137,7 @@ export function buildRecipesFromModxDoc(doc, options) {
     usedIds.add(uniqueId)
 
     const ingredientNames = uniqueByNormalized(
-      sub.ingredientGroups.flatMap((group) => group.items.map((item) => item.name))
+      sub.ingredientGroups.flatMap((group) => group.items.flatMap((item) => ingredientSearchNames(item.name)))
     )
     const categoryDecision = deriveCategoryDecision({
       year,
@@ -1267,9 +1261,9 @@ export function buildRecipeFromModxDoc(doc, options) {
   // FIREBASE.md: `ingredientNames` aggregates parent + all sub-recipe ingredient names
   // (unique, deduplicated) so one array-contains query finds the parent recipe.
   const ingredientNames = uniqueByNormalized([
-    ...ingredientGroups.flatMap((group) => group.items.map((item) => item.name)),
+    ...ingredientGroups.flatMap((group) => group.items.flatMap((item) => ingredientSearchNames(item.name))),
     ...subRecipes.flatMap((sub) =>
-      (sub.ingredientGroups || []).flatMap((group) => group.items.map((item) => item.name))
+      (sub.ingredientGroups || []).flatMap((group) => group.items.flatMap((item) => ingredientSearchNames(item.name)))
     ),
   ])
   // When sub-recipes follow the main instruction block, derive the parent's

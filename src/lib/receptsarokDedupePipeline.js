@@ -1,6 +1,7 @@
 // @ts-nocheck
 import fs from 'node:fs'
 import path from 'node:path'
+import { ingredientSearchNames } from './ingredientNameParts.js'
 import {
   chooseWinner,
   hasNutritionAndIngredients,
@@ -165,7 +166,7 @@ function convertSubRecipesToParsedList({ doc, parentRecipe, parentCategoryDecisi
 
     const ingredientNames = uniqueByNormalized(
       ingredientGroups.flatMap((group) =>
-        Array.isArray(group?.items) ? group.items.map((item) => item?.name) : []
+        Array.isArray(group?.items) ? group.items.flatMap((item) => ingredientSearchNames(item?.name)) : []
       )
     )
     const categoryDecision = (() => {

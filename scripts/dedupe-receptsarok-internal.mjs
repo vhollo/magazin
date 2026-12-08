@@ -3,6 +3,7 @@ import path from 'node:path'
 import { chooseWinner } from '../src/lib/receptsarokDedupeShared.js'
 import { stringifyRecipesJson } from '../src/lib/recipesJsonFormat.js'
 import { normalizeText } from './lib/modx-to-rs-parser.mjs'
+import { isSameDish } from './lib/recipe-ingredient-overlap.mjs'
 
 const RECIPES_PATH = path.resolve(process.cwd(), 'src/lib/data/recipes.json')
 const AUDIT_PATH = path.resolve(process.cwd(), 'scripts/data/receptsarok-internal-dedupe-audit.json')
@@ -20,13 +21,42 @@ function writeJson(filePath, value) {
 const recipes = readJson(RECIPES_PATH)
 if (!Array.isArray(recipes)) throw new Error('recipes.json must be an array')
 
-const clusters = new Map()
+// Same normalized title AND same dish: a title alone is not enough — „Joghurttorta”,
+// „Töltött paprika” or „Kakaóscsiga” name different recipes by different authors, and
+// unpublishing one of them hid an article's own recipe. Within a title group, recipes
+// are joined when they share ≥ half of their ingredient names (`isSameDish`; an empty
+// ingredient list never separates), as connected components.
+const titleGroups = new Map()
 for (const recipe of recipes) {
   if (recipe?.published === false) continue
   const key = normalizeText(recipe?.title || '')
   if (!key) continue
-  if (!clusters.has(key)) clusters.set(key, [])
-  clusters.get(key).push(recipe)
+  if (!titleGroups.has(key)) titleGroups.set(key, [])
+  titleGroups.get(key).push(recipe)
+}
+
+/** @param {Record<string, any>[]} group */
+function splitBySameDish(group) {
+  const parent = group.map((_, i) => i)
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  for (let i = 0; i < group.length; i += 1)
+    for (let j = i + 1; j < group.length; j += 1)
+      if (isSameDish(group[i], group[j])) parent[find(i)] = find(j)
+  const byRoot = new Map()
+  group.forEach((recipe, i) => {
+    const root = find(i)
+    if (!byRoot.has(root)) byRoot.set(root, [])
+    byRoot.get(root).push(recipe)
+  })
+  return [...byRoot.values()]
+}
+
+const clusters = new Map()
+let sameTitleDifferentDish = 0
+for (const [key, group] of titleGroups) {
+  const dishes = group.length > 1 ? splitBySameDish(group) : [group]
+  if (dishes.length > 1) sameTitleDifferentDish += 1
+  dishes.forEach((dish, i) => clusters.set(`${key}#${i}`, dish))
 }
 
 const duplicateClusters = [...clusters.values()].filter((cluster) => cluster.length > 1)
@@ -82,5 +112,5 @@ writeJson(AUDIT_PATH, {
 })
 
 console.log(
-  `internal dedupe: duplicateClusters=${duplicateClusters.length}, losers=${losersToUnpublish.size}, winnersFreed=${winnersToFree.size}, applyLocal=${applyLocal}`
+  `internal dedupe: duplicateClusters=${duplicateClusters.length}, sameTitleDifferentDish=${sameTitleDifferentDish}, losers=${losersToUnpublish.size}, winnersFreed=${winnersToFree.size}, applyLocal=${applyLocal}`
 )

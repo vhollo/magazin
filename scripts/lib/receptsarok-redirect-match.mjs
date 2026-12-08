@@ -70,7 +70,13 @@ export function matchReceptsarokRedirectTarget(doc, recipes) {
   const aliasNorm = normalizeText(doc.alias)
 
   const scored = published
-    .filter((recipe) => isDescriptionAuthorCompatible(doc?.description, recipe?.author))
+    // Description as-is (a section label like „Receptsarok – Indiából” also narrows the
+    // candidates to recipes credited the same way) plus the szerzo/„X receptje” credit.
+    .filter(
+      (recipe) =>
+        isDescriptionAuthorCompatible(doc?.description, recipe?.author) &&
+        isDocAuthorCompatible(doc, recipe)
+    )
     .map((recipe) => ({
       recipe,
       score: titleMatchScore(doc, recipe) + (normalizeText(recipe.id) === aliasNorm && aliasNorm ? 40 : 0),
@@ -91,9 +97,13 @@ export function matchReceptsarokRedirectTarget(doc, recipes) {
     }
   }
 
+  // The alias fallbacks below match on the URL slug alone, so they need the same author
+  // gate as the title match: a generic slug like `joghurttorta` or `toltott-paprika`
+  // otherwise lands on another author's recipe of the same name.
+  const sameAuthor = published.filter((recipe) => isDocAuthorCompatible(doc, recipe))
   const id = String(doc.alias || '').trim()
   if (id && aliasNorm) {
-    const byAlias = published.filter((recipe) => normalizeText(recipe.id) === aliasNorm)
+    const byAlias = sameAuthor.filter((recipe) => normalizeText(recipe.id) === aliasNorm)
     if (byAlias.length > 0) {
       const { winner: contentWinner } = chooseWinner(byAlias)
       const redirectTarget = pickRedirectTarget(byAlias, contentWinner)
@@ -108,11 +118,32 @@ export function matchReceptsarokRedirectTarget(doc, recipes) {
   }
 
   const year = parseYearFromMagazinPath(doc.path)
-  if (id && published.some((r) => Number(r.year) === year && String(r.id) === id)) {
+  if (id && sameAuthor.some((r) => Number(r.year) === year && String(r.id) === id)) {
     return { year, id, reason: 'alias-year' }
   }
 
   return null
+}
+
+/**
+ * Whether the article's credited author fits the recipe's author. The credit is the
+ * first `szerzo` TV, else a description of the form „X receptje” — other descriptions
+ * are section labels („Receptsarok”, „Receptek húsvétra”), not authors. When both the
+ * credit and `recipe.author` are set, one must contain the other; an empty side never
+ * blocks.
+ *
+ * @param {Record<string, any>} doc
+ * @param {Record<string, any>} recipe
+ */
+export function isDocAuthorCompatible(doc, recipe) {
+  const szerzo = Array.isArray(doc?.tv?.szerzo) ? doc.tv.szerzo[0]?.name : ''
+  const description = String(doc?.description ?? '')
+  const credit = normalizeText(
+    szerzo || (/\breceptje\b/i.test(description) ? description.replace(/\breceptje\b/i, '') : '')
+  )
+  const recipeAuthor = normalizeText(recipe?.author ?? '')
+  if (!credit || !recipeAuthor) return true
+  return credit.includes(recipeAuthor) || recipeAuthor.includes(credit)
 }
 
 export function redirectPathForTarget({ year, id }) {
