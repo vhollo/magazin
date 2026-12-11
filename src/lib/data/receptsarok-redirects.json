@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-20T18:21:20.678Z",
+  "generatedAt": "2026-12-11T14:37:04.434Z",
   "sourceDocs": "sync worker (dynamic match + existing manifest)",
   "sourceRecipes": "src/lib/data/recipes.json",
   "entries": [
@@ -2422,6 +2422,12 @@
       "id": "voroslencse-leves"
     },
     {
+      "modxContentId": 4569,
+      "path": "cikkek/diabetes/2606/karacsonyi-menu/voroskaposzta-kremleves",
+      "year": 2026,
+      "id": "voroskaposzta-kremleves"
+    },
+    {
       "modxContentId": 4029,
       "path": "cikkek/diabetes/gdm2024/sult-csirkemellcsikok-ementali-sajtos-bulgurral",
       "year": 2024,
@@ -3046,6 +3052,12 @@
       "id": "zoldseges-egytaletel"
     },
     {
+      "modxContentId": 4510,
+      "path": "receptsarok/haletelek/grillezett-lazacfile-salataval-es-furjtojassal",
+      "year": 2025,
+      "id": "grillezett-lazacfile-salataval-es-furjtojassal"
+    },
+    {
       "modxContentId": 4554,
       "path": "receptsarok/haletelek/villamgyors-spagetti-fogasfilevel",
       "year": 2025,
@@ -3062,12 +3074,6 @@
       "path": "receptsarok/husetelek/gombas-pulykamell-bulgurral",
       "year": 2025,
       "id": "gombas-pulykamell-bulgurral"
-    },
-    {
-      "modxContentId": 4510,
-      "path": "receptsarok/haletelek/grillezett-lazacfile-salataval-es-furjtojassal",
-      "year": 2025,
-      "id": "grillezett-lazacfile-salataval-es-furjtojassal"
     },
     {
       "modxContentId": 4429,
