@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T14:37:04.434Z",
+  "generatedAt": "2026-12-11T14:41:04.834Z",
   "sourceDocs": "sync worker (dynamic match + existing manifest)",
   "sourceRecipes": "src/lib/data/recipes.json",
   "entries": [
