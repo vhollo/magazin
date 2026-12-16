@@ -34,15 +34,21 @@ function listsOtherPages(event: RequestEvent): boolean {
  */
 export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
-	if (
-		response.headers.has('netlify-cdn-cache-control') &&
-		!response.headers.has('netlify-cache-tag')
-	) {
+	if (response.headers.has('netlify-cdn-cache-control')) {
 		try {
-			response.headers.set(
-				'Netlify-Cache-Tag',
-				cacheTagHeader(event.url.pathname, listsOtherPages(event))
-			);
+			if (!response.headers.has('netlify-cache-tag')) {
+				response.headers.set(
+					'Netlify-Cache-Tag',
+					cacheTagHeader(event.url.pathname, listsOtherPages(event))
+				);
+			}
+			// No ETag on CDN-cached responses. With one, SvelteKit answers the CDN's
+			// revalidation of a purged or expired but unchanged page (`If-None-Match`)
+			// with a bare 304 — without `Netlify-CDN-Cache-Control` — and Netlify keeps
+			// the entry stale: every later request ran the function again
+			// (`"Netlify Durable"; fwd=stale; fwd-status=304`, seen 2026-12-16). Without
+			// it the revalidation gets a full 200 and the entry is fresh again.
+			response.headers.delete('etag');
 		} catch {
 			// Immutable headers (a passed-through fetch Response): cached untagged, so
 			// only a whole-site purge or a deploy clears it.
