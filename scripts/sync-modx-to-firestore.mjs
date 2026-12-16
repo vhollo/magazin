@@ -51,7 +51,11 @@ import {
   uploadProjectionSnapshot,
 } from './lib/firestore-docs.mjs'
 import { createReadCounter, formatReadCounts } from './lib/sync-read-counter.mjs'
-import { purgeNetlifyPaths, repurgeAfterSiteCaches } from './lib/netlify-purge.mjs'
+import {
+  purgeNetlifyPaths,
+  purgeNetlifyWholeSite,
+  repurgeAfterSiteCaches,
+} from './lib/netlify-purge.mjs'
 import {
   loadRecipesFromJson,
   resolveReceptsarokRedirect,
@@ -1099,6 +1103,10 @@ async function main() {
       // Only list changes (expired entries, CMS unpublish times) — no content to rebuild.
       await commitSchedule()
       console.log('schedule-only: nothing due')
+      // The nightly run always purges the whole site: save-triggered runs purge only
+      // the changed pages + `nav`, so this bounds how long a page can show stale
+      // site-wide data (counts, another article's changed title) to one day.
+      await purgeNetlifyWholeSite('nightly scheduled sync')
       return
     }
   }
@@ -1656,6 +1664,8 @@ async function main() {
   // write the group's recipe keys. Resolved + rendered as recipe cards, and it
   // suppresses the tag-based "Kapcsolódó cikkek" grid on the page.
   const { publishedKeys, bySourceModxId } = buildRecipeKeyByModxId(recipes, manifestEntries)
+  /** @type {string[]} siblings' pages whose recipe group was rewritten — purged below */
+  const docRelatedPaths = []
   const docRelatedIds = relatedWriteIds({
     changedIds,
     projectionDocs,
@@ -1669,6 +1679,7 @@ async function main() {
     idsToWrite: docRelatedIds,
     publishedKeys,
     bySourceModxId,
+    writtenPaths: docRelatedPaths,
   })
   if (docRelatedUpdated > 0) {
     console.log(`doc.related (recipe groups): updated ${docRelatedUpdated} doc(s)`)
@@ -1679,7 +1690,15 @@ async function main() {
       .map((id) => workingById.get(id)?.path)
       .filter((p) => typeof p === 'string' && p.length > 0),
     ...deletedPaths,
+    ...docRelatedPaths,
   ]
+  // Every recipe page this run rewrote (content, relatedCards, author slug, free flag,
+  // new recipe): the purge is by page, not whole-site, so each must be listed.
+  // Keys are `{year}-{id}` (the id itself contains hyphens); the URL is /receptsarok/{year}/{id}.
+  for (const key of writtenRecipeKeys) {
+    const m = /^(\d{4})-(.+)$/.exec(String(key))
+    if (m) purgePaths.push(`/receptsarok/${m[1]}/${m[2]}`)
+  }
   if (freeSync.updated > 0) {
     purgePaths.push('/receptsarok', '/keres')
     for (const key of freeSync.keys) {
@@ -1715,7 +1734,11 @@ async function main() {
 
   await commitSchedule()
 
-  const purgeResult = await purgeNetlifyPaths(purgePaths)
+  // Full backfills and the nightly scheduled run purge the whole site (see the
+  // schedule-only branch above); save-triggered runs purge the changed pages + `nav`.
+  const purgeResult = await purgeNetlifyPaths(purgePaths, {
+    wholeSite: isFullSync || isScheduleOnly,
+  })
 
   let lastEditSummary = `n/a (${isScheduleOnly ? 'schedule-only' : 'payload'} mode)`
   if (!isMysqlFree) {

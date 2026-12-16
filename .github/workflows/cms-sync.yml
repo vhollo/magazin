@@ -169,8 +169,8 @@ jobs:
             echo "Netlify purge: skipped (NETLIFY_SITE_ID or NETLIFY_ACCESS_TOKEN not set)"
             exit 0
           fi
-          # Netlify's purge API only purges by cache tag or whole site — our responses
-          # carry no tags, so this is a whole-site purge (same as scripts/lib/netlify-purge.mjs).
+          # Whole-site purge on purpose: banners, authors and listings show on pages of
+          # every cache tag (tag purges are for MODX saves, see scripts/lib/netlify-purge.mjs).
           curl -fsS -X POST \
             -H "Authorization: Bearer ${NETLIFY_ACCESS_TOKEN}" \
             -H "Content-Type: application/json" \

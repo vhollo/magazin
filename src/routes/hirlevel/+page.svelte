@@ -184,17 +184,22 @@
                   class="mt-1"
                 />
                 <span class="text-sm opacity-80">
-                  <!-- GDPR: placeholder consent wording – final legal text + linked
-                       adatkezelési tájékoztató page pending legal review (see F4.2). -->
-                  Hozzájárulok, hogy a Diabetes magazin a megadott e-mail címemre
-                  hírlevelet küldjön. Adataimat harmadik félnek nem adjuk át; a hozzájárulás
-                  bármikor visszavonható.
+                  <!-- Consent wording from docs/jogi/README.md („Űrlapszövegek”), still
+                       awaiting legal approval with the documents. Grt. 6. §: the consent
+                       must say that the newsletter may contain advertising. The link
+                       opens a new tab so the filled-in form is not lost. -->
+                  Hozzájárulok, hogy a Tudomány Kiadó Kft. a megadott e-mail-címemre a
+                  Diabetes magazin hírlevelét küldje, amely hirdetést is tartalmazhat. A
+                  hozzájárulásomat bármikor visszavonhatom a hírlevél alján lévő linkkel
+                  vagy ezen az oldalon. Részletek:
+                  <a class="link" href="/adatkezelesi-tajekoztato#hirlevel" target="_blank" rel="noopener"
+                    >Adatkezelési tájékoztató</a
+                  >.
                 </span>
               </label>
               {#if form?.consentError}
                 <span id="fel-consent-hiba" class="rounded-sm bg-error px-2 py-1 text-sm text-error-content self-start"
-                  >A feliratkozáshoz el kell fogadnod az adatkezelési
-                  feltételeket.</span
+                  >A feliratkozáshoz be kell jelölnöd a hozzájárulást.</span
                 >
               {/if}
               <button

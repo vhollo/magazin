@@ -27,6 +27,12 @@ const config = {
 		env: {
 			publicPrefix: 'PUBLIC_',
 			// privatePrefix: 'PRIVATE_'
+		},
+		// One JS and one CSS file for the whole app instead of ~40 chunks per page.
+		// On the credit-based Netlify plan every request is billed (2 credits / 10k),
+		// and a first page view used to cost ~45 requests. See AGENTS.md › Netlify costs.
+		output: {
+			bundleStrategy: 'single'
 		}
 	},
 	/* compilerOptions: {

@@ -17,6 +17,13 @@
       "autoPort": false
     },
     {
+      "name": "magazin-build-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview", "--port", "5192"],
+      "port": 5192,
+      "autoPort": false
+    },
+    {
       "name": "magazin-netlify-dev",
       "runtimeExecutable": "netlify",
       "runtimeArgs": ["dev", "--port", "5190"],

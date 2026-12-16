@@ -1,2 +1,14 @@
 /search-meta.json
   Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=86400
+
+# Favicons have fixed names (browsers and the web manifest ask for these paths),
+# so they cannot be hashed. A week of browser cache instead of Netlify's default
+# `max-age=0, must-revalidate`, which re-requested them on every page view.
+/icon.svg
+  Cache-Control: public, max-age=604800
+
+/icon.png
+  Cache-Control: public, max-age=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800

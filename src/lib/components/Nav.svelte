@@ -21,6 +21,10 @@
   import { authUser, email } from '$lib/authStore'
   import { navLinkActive, navSubgroupActive } from '$lib/navActive.js'
   import ReceptsarokLogo from '$lib/components/ReceptsarokLogo.svelte'
+  // Imported, not from static/: Vite gives them hashed /_app/immutable/ URLs, which the
+  // browser caches for a year instead of revalidating on every page (AGENTS.md › Netlify costs).
+  import logoUrl from '$lib/assets/logo-diabetes.svg'
+  import iconOnSecondaryUrl from '$lib/assets/icon-on-secondary.svg'
 </script>
 
 <script>
@@ -409,9 +413,8 @@
   </label> -->
   <div class="max-md:sticky max-md:top-0 h-12 flex-none items-center flex justify-between max-md:w-full bg-nav z-50">
     <a class="block" href="/" onclick={() => _open_nav = false}>
-      <img class="h-10 md:hidden" src={'/assets/logo-diabetes2-1.svg'} alt="diabetes.hu">
-      <img class="w-10 h-10 max-md:hidden lg:hidden" src="/icon-on-secondary.svg" alt="diabetes.hu">
-      <img class="h-10 max-lg:hidden" src={'/assets/logo-diabetes2-1.svg'} alt="diabetes.hu">
+      <img class="h-10 md:max-lg:hidden" src={logoUrl} alt="diabetes.hu">
+      <img class="w-10 h-10 max-md:hidden lg:hidden" src={iconOnSecondaryUrl} alt="diabetes.hu">
     </a>
     <label for="mobile-nav" aria-label="Menü megnyitása" class="bg-nav z-50 btn btn-square btn-ghost md:hidden text-nav-content hover:bg-nav-content/10">
       <svg
@@ -589,6 +592,12 @@
         <button class="btn btn-secondary !border-secondary h-8" onclick={() => google_login()}>Belépés Google fiókkal és összekapcsolás</button>
       </div>
     {/if}
+    <!-- Legal notice (docs/jogi/README.md, „Űrlapszövegek”). New tab: a half-finished
+         code login stays open here. -->
+    <p class="mt-4 text-xs opacity-70">
+      A belépéssel elfogadod a <a class="link" href="/felhasznalasi-feltetelek" target="_blank" rel="noopener">Felhasználási feltételeket</a>.
+      Hogyan kezeljük az adataidat: <a class="link" href="/adatkezelesi-tajekoztato" target="_blank" rel="noopener">Adatkezelési tájékoztató</a>.
+    </p>
     {:else}
       <p class="py-4">Kérlek, add meg a neved.</p>
       <form onsubmit={(e) => { e.preventDefault(); setDisplayName() }}>
@@ -600,10 +609,14 @@
           placeholder="Név"
           class="h-8 px-2 border border-primary rounded-md flex-1"
           required
+          aria-describedby="name-hint"
           bind:value={displayName}
           />
           <button class="btn btn-primary h-8">OK</button>
         </fieldset>
+        <!-- Ranking-visibility hint (docs/jogi/README.md, „Űrlapszövegek”): this name is
+             what the quiz sends and /kviz/tabella shows publicly. -->
+        <p id="name-hint" class="mt-2 text-xs opacity-70">Ez a név megjelenik a DiabKVÍZ ranglistáján. Becenevet is választhatsz.</p>
       </form>
     {/if}
   </div>

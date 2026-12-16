@@ -324,6 +324,8 @@ export function relatedWriteIds({ changedIds, projectionDocs, workingById, isFul
  * Compute and merge-write `doc.related` (recipe keys) for the given ids.
  * Redirecting docs (recipe articles) are skipped — their magazine page never renders.
  *
+ * @param {string[]} [args.writtenPaths] optional; receives the path of every doc written
+ *   (the caller purges those pages from the CDN)
  * @returns {Promise<number>} docs updated
  */
 export async function updateDocRelatedRecipes({
@@ -333,6 +335,7 @@ export async function updateDocRelatedRecipes({
   idsToWrite,
   publishedKeys,
   bySourceModxId,
+  writtenPaths,
 }) {
   const { docsById, byPathParent } = buildDocIndex(projectionDocs)
   let updated = 0
@@ -350,6 +353,7 @@ export async function updateDocRelatedRecipes({
     )
     const working = workingById.get(Number(id))
     if (working) working.related = keys
+    writtenPaths?.push(srcDoc.path)
     updated++
     if (++n % 400 === 0) {
       await batch.commit()

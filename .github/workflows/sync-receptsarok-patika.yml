@@ -17,7 +17,8 @@
 # Optional secrets:
 #   NETLIFY_SITE_ID, NETLIFY_ACCESS_TOKEN — purge CDN cache after the rebuild
 #
-# The purge is whole-site (`POST /api/v1/purge`): Netlify has no purge-by-path.
+# The purge is whole-site (`POST /api/v1/purge`): Netlify has no purge-by-path, and
+# a Receptsarok rebuild touches pages of every cache tag (scripts/lib/netlify-purge.mjs).
 # The earlier `POST /api/v1/sites/{id}/purge_cache` with a path list does not
 # exist (404), so this workflow never purged before 2026-10. After an
 # rs-collections rebuild the purge first waits CACHE_TTL_WAIT_SECONDS, because
@@ -107,7 +108,7 @@ jobs:
             exit 0
           fi
           # Whole-site purge — Netlify's purge API has no purge-by-path (same call as
-          # cms-sync.yml and scripts/lib/netlify-purge.mjs).
+          # cms-sync.yml and purgeNetlifyWholeSite in scripts/lib/netlify-purge.mjs).
           curl -fsS -X POST \
             -H "Authorization: Bearer ${NETLIFY_ACCESS_TOKEN}" \
             -H "Content-Type: application/json" \
