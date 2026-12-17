@@ -1,7 +1,7 @@
-import MiniSearch from 'minisearch';
+import MiniSearch, { type Options } from 'minisearch';
 import { fetchSearchIndexText } from '$lib/magazine/loadSearchIndex';
 
-export const MINISEARCH_LOAD_OPTIONS = {
+export const MINISEARCH_LOAD_OPTIONS: Options = {
 	fields: ['szerzo', 'longtitle', 'description', 'ellipsis', 'content'],
 	storeFields: [
 		'id',
@@ -17,7 +17,7 @@ export const MINISEARCH_LOAD_OPTIONS = {
 		'free',
 		'recipeTeaser'
 	]
-} as const;
+};
 
 export type ClientSearchMeta = {
 	indexUrl: string;

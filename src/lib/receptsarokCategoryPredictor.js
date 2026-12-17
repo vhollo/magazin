@@ -50,9 +50,38 @@ const DEFAULT_STOPWORDS = new Set([
   'daralt',
 ])
 
+/**
+ * Category model parsed from `receptsarok-category-patterns.json`.
+ * @typedef {{
+ *   categories: string[]
+ *   categoryStats: Record<string, { prior?: number } | undefined>
+ *   thresholds: { minConfidence?: number; minMargin?: number; minMatchedFeatures?: number }
+ *   weightMaps: Map<string, Map<string, number>>
+ *   raw: unknown
+ * }} CategoryModel
+ */
+
+/**
+ * Recipe text fields the rules and the model read.
+ * @typedef {{
+ *   title?: string
+ *   ingredientNames?: string[]
+ *   searchTerms?: string[]
+ *   instructions?: string[]
+ *   sourcePath?: string
+ * }} RecipeTextInput
+ */
+
+/** @typedef {{ feature: string; score: number }} MatchedFeature */
+
 let cachedPath = ''
+/** @type {CategoryModel | null} */
 let cachedModel = null
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 export function normalizeForCategoryModel(value) {
   return String(value ?? '')
     .normalize('NFD')
@@ -62,12 +91,20 @@ export function normalizeForCategoryModel(value) {
     .trim()
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string[]}
+ */
 function tokenize(value) {
   return normalizeForCategoryModel(value)
     .split(/\s+/)
     .filter((token) => token.length >= 3 && !DEFAULT_STOPWORDS.has(token))
 }
 
+/**
+ * @param {string[]} tokens
+ * @returns {string[]}
+ */
 function featuresFromTokens(tokens) {
   const features = new Set(tokens)
   for (let i = 0; i < tokens.length - 1; i += 1) {
@@ -76,6 +113,10 @@ function featuresFromTokens(tokens) {
   return [...features]
 }
 
+/**
+ * @param {number[]} scores
+ * @returns {number[]}
+ */
 function softmax(scores) {
   const max = Math.max(...scores)
   const exps = scores.map((score) => Math.exp(score - max))
@@ -83,6 +124,10 @@ function softmax(scores) {
   return exps.map((value) => value / (sum || 1))
 }
 
+/**
+ * @param {any} raw parsed JSON of the patterns file
+ * @returns {CategoryModel}
+ */
 function parseCategoryModel(raw) {
   const categories = Array.isArray(raw?.categories) ? raw.categories : []
   const categoryStats = raw?.categoryStats && typeof raw.categoryStats === 'object' ? raw.categoryStats : {}
@@ -106,6 +151,10 @@ function parseCategoryModel(raw) {
   return { categories, categoryStats, thresholds, weightMaps, raw }
 }
 
+/**
+ * @param {string} [patternsPath]
+ * @returns {CategoryModel}
+ */
 export function loadCategoryPatterns(patternsPath = DEFAULT_PATTERNS_PATH) {
   if (cachedModel && cachedPath === patternsPath) return cachedModel
   const raw = JSON.parse(fs.readFileSync(patternsPath, 'utf8'))
@@ -114,6 +163,10 @@ export function loadCategoryPatterns(patternsPath = DEFAULT_PATTERNS_PATH) {
   return cachedModel
 }
 
+/**
+ * @param {RecipeTextInput} input
+ * @returns {string}
+ */
 function collectText({ title = '', ingredientNames = [], searchTerms = [], instructions = [] }) {
   const parts = [title]
   if (Array.isArray(ingredientNames)) parts.push(...ingredientNames)
@@ -122,6 +175,9 @@ function collectText({ title = '', ingredientNames = [], searchTerms = [], instr
   return parts.join(' ')
 }
 
+/**
+ * @param {string | undefined} sourcePath
+ */
 function sourcePathCategoryProof(sourcePath) {
   const normalizedPath = normalizeForCategoryModel(sourcePath)
   if (!normalizedPath) return null
@@ -363,6 +419,11 @@ const FISH_INGREDIENT_KEYWORDS = [
   'halfile',
 ]
 
+/**
+ * @param {string} text
+ * @param {string[]} keywords
+ * @returns {string[]}
+ */
 function keywordMatches(text, keywords) {
   const out = []
   for (const keyword of keywords) {
@@ -372,11 +433,19 @@ function keywordMatches(text, keywords) {
   return [...new Set(out)]
 }
 
+/**
+ * @param {RecipeTextInput} input
+ * @returns {boolean}
+ */
 function hasSoupSignals({ title = '', sourcePath = '', searchTerms = [] }) {
   const signal = normalizeForCategoryModel([title, sourcePath, ...(Array.isArray(searchTerms) ? searchTerms : [])].join(' '))
   return signal.includes('leves') || signal.includes('kremleves') || signal.includes('huseleves')
 }
 
+/**
+ * @param {RecipeTextInput} input
+ * @returns {{ category: string; reason: string; matchedFeatures: MatchedFeature[] } | null}
+ */
 function ingredientCategoryProof({ title = '', ingredientNames = [], searchTerms = [], sourcePath = '' }) {
   const ingredientText = normalizeForCategoryModel(
     [...(Array.isArray(ingredientNames) ? ingredientNames : []), ...(Array.isArray(searchTerms) ? searchTerms : [])].join(' ')
@@ -416,6 +485,10 @@ function ingredientCategoryProof({ title = '', ingredientNames = [], searchTerms
   return null
 }
 
+/**
+ * @param {string | undefined} title
+ * @returns {{ category: string; matchedFeatures: MatchedFeature[] } | null}
+ */
 function titleCategoryProof(title) {
   const normalizedTitle = normalizeForCategoryModel(title)
   if (!normalizedTitle) return null
@@ -432,6 +505,13 @@ function titleCategoryProof(title) {
   return null
 }
 
+/**
+ * @param {Record<string, string[]>} categoryKeywords
+ * @param {string | undefined} text
+ * @param {string} featurePrefix
+ * @param {number} boostScore
+ * @returns {Array<{ category: string; feature: string; score: number }>}
+ */
 function keywordBoostsFromText(categoryKeywords, text, featurePrefix, boostScore) {
   const normalized = normalizeForCategoryModel(text)
   if (!normalized) return []
@@ -450,10 +530,15 @@ function keywordBoostsFromText(categoryKeywords, text, featurePrefix, boostScore
   return boosts
 }
 
+/** @param {string | undefined} title */
 function titleKeywordBoosts(title) {
   return keywordBoostsFromText(CATEGORY_KEYWORDS, title, 'title', TITLE_KEYWORD_BOOST)
 }
 
+/**
+ * @param {string[] | undefined} ingredientNames
+ * @param {string[] | undefined} searchTerms
+ */
 function ingredientKeywordBoosts(ingredientNames, searchTerms) {
   const ingredientText = [
     ...(Array.isArray(ingredientNames) ? ingredientNames : []),
@@ -465,6 +550,7 @@ function ingredientKeywordBoosts(ingredientNames, searchTerms) {
   ]
 }
 
+/** @param {string[] | undefined} instructions */
 function instructionKeywordBoosts(instructions) {
   const text = Array.isArray(instructions) ? instructions.join(' ') : ''
   return keywordBoostsFromText(
@@ -475,6 +561,11 @@ function instructionKeywordBoosts(instructions) {
   )
 }
 
+/**
+ * @param {string} haystack
+ * @param {string[]} keywords
+ * @returns {string | null}
+ */
 function firstKeywordMatch(haystack, keywords) {
   for (const keyword of keywords) {
     if (!keyword) continue
@@ -483,6 +574,7 @@ function firstKeywordMatch(haystack, keywords) {
   return null
 }
 
+/** @param {RecipeTextInput} input */
 function stuffedTitleRule({ title = '', ingredientNames = [], searchTerms = [] }) {
   const normalizedTitle = normalizeForCategoryModel(title)
   if (!normalizedTitle.includes('toltott')) return { active: false }
@@ -635,7 +727,9 @@ export function predictRecipeCategory(input) {
     }
   }
 
+  /** @type {number[]} */
   const scores = []
+  /** @type {Map<string, MatchedFeature[]>} */
   const contributionsByCategory = new Map()
   for (const category of categories) {
     const prior = Number(model.categoryStats?.[category]?.prior ?? 0)
@@ -644,7 +738,7 @@ export function predictRecipeCategory(input) {
     const contributions = []
     for (const feature of features) {
       const weight = categoryWeights.get(feature)
-      if (!Number.isFinite(weight) || weight <= 0) continue
+      if (weight === undefined || !Number.isFinite(weight) || weight <= 0) continue
       score += weight
       contributions.push({ feature, score: weight })
     }
@@ -700,6 +794,10 @@ export function predictRecipeCategory(input) {
   }
 }
 
+/**
+ * @param {Record<string, unknown> | null | undefined} recipe
+ * @returns {string[]}
+ */
 export function categoryFeaturesFromRecipe(recipe) {
   const title = String(recipe?.title ?? '')
   const ingredientNames = Array.isArray(recipe?.ingredientNames) ? recipe.ingredientNames : []

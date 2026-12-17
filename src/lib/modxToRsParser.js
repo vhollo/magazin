@@ -4,8 +4,38 @@ import { extractLinkedModxIds, linkedModxIdsForRecipe, stripLinkedRecipeBlocks }
 import { extractAlairasAuthor, extractReceptjeAuthor, extractPhotoCredit } from './modxAuthor.js'
 
 /** @typedef {import('./receptsarok').Recipe} Recipe */
+/** @typedef {import('./receptsarok').IngredientItem} IngredientItem */
+/** @typedef {import('./receptsarok').IngredientGroup} IngredientGroup */
+/** @typedef {import('./receptsarok').NutritionValues} NutritionValues */
+/** @typedef {import('./receptsarok').RecipeCardImage} RecipeCardImage */
+/** @typedef {import('./receptsarok').RecipeVideo} RecipeVideo */
+/** @typedef {Exclude<keyof NutritionValues, 'label'>} NutritionKey */
+/**
+ * MODX resource as exported to JSON / Firestore (`content`, `path`, `tv`, `img`, …).
+ * Loosely typed on purpose: field shapes vary between MODX export generations.
+ * @typedef {Record<string, any>} ModxDoc
+ */
+/**
+ * @typedef {(input: {
+ *   title?: string
+ *   ingredientNames?: string[]
+ *   instructions?: string[]
+ *   sourcePath?: string
+ * }) => {
+ *   resolved: boolean
+ *   category: string | null
+ *   confidence?: number
+ *   margin?: number
+ *   matchedFeatures?: Array<{ feature: string; score: number }>
+ *   reason?: string
+ * }} CategoryPredictor
+ */
 const DEFAULT_NUTRITION_LABEL = '1 adag energia- és tápanyagtartalma:'
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function normalizeReadableText(value) {
   return decodeHtmlEntities(String(value ?? ''))
     .normalize('NFD')
@@ -15,6 +45,10 @@ function normalizeReadableText(value) {
     .trim()
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function stripHtml(value) {
   if (!value) return ''
   const withBreaks = String(value)
@@ -28,6 +62,10 @@ function stripHtml(value) {
     .trim()
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function normalizeText(value) {
   return decodeHtmlEntities(String(value ?? ''))
     .normalize('NFD')
@@ -37,6 +75,11 @@ function normalizeText(value) {
     .trim()
 }
 
+/**
+ * @param {unknown} descriptionValue
+ * @param {unknown} authorValue
+ * @returns {boolean}
+ */
 function isDescriptionAuthorCompatible(descriptionValue, authorValue) {
   const description = normalizeText(descriptionValue ?? '')
   const author = normalizeText(authorValue ?? '')
@@ -44,6 +87,10 @@ function isDescriptionAuthorCompatible(descriptionValue, authorValue) {
   return description.includes(author)
 }
 
+/**
+ * @param {unknown} value
+ * @returns {number | null}
+ */
 function parseNullableNumber(value) {
   const raw = String(value ?? '').trim()
   if (!raw) return null
@@ -53,7 +100,11 @@ function parseNullableNumber(value) {
   return Number.isFinite(num) ? num : null
 }
 
-/** Magazine issue code YYMM or asset prefix dtYYMM (e.g. 0903 → 2009, 2506 → 2025). */
+/**
+ * Magazine issue code YYMM or asset prefix dtYYMM (e.g. 0903 → 2009, 2506 → 2025).
+ * @param {unknown} value
+ * @returns {number | null}
+ */
 function parseIssueCodeYear(value) {
   const raw = String(value ?? '')
   const dtMatch = raw.match(/dt(\d{2})(0[1-9]|1[0-2])/i)
@@ -72,6 +123,10 @@ function parseIssueCodeYear(value) {
   return null
 }
 
+/**
+ * @param {unknown} pathValue
+ * @returns {number}
+ */
 function parseYearFromMagazinPath(pathValue) {
   const path = String(pathValue ?? '')
 
@@ -93,13 +148,21 @@ function parseYearFromMagazinPath(pathValue) {
   return new Date().getUTCFullYear()
 }
 
+/**
+ * @param {unknown} value
+ * @returns {number | null}
+ */
 function parseValidYear(value) {
   const parsed = Number(value)
   if (!Number.isInteger(parsed)) return null
   return parsed >= 2000 && parsed <= 2099 ? parsed : null
 }
 
-/** ISO timestamp from import/Firestore `createdAt` or MODX `publishedon` only (no clock fallback). */
+/**
+ * ISO timestamp from import/Firestore `createdAt` or MODX `publishedon` only (no clock fallback).
+ * @param {ModxDoc | null | undefined} doc
+ * @returns {string | null}
+ */
 function deriveDocCreatedAtIso(doc) {
   const raw = doc?.createdAt
   if (raw && typeof raw.toDate === 'function') {
@@ -124,12 +187,21 @@ function deriveDocCreatedAtIso(doc) {
   return Number.isNaN(Date.parse(iso)) ? null : iso
 }
 
+/**
+ * @param {unknown} iso
+ * @returns {number | null}
+ */
 function parseYearFromIso(iso) {
   const ms = Date.parse(String(iso ?? ''))
   if (Number.isNaN(ms)) return null
   return parseValidYear(new Date(ms).getUTCFullYear())
 }
 
+/**
+ * @param {ModxDoc | null | undefined} doc
+ * @param {{ year?: unknown } | null | undefined} options
+ * @returns {number}
+ */
 function deriveYear(doc, options) {
   const fromOption = parseValidYear(options?.year)
   if (fromOption) return fromOption
@@ -171,6 +243,11 @@ function deriveYear(doc, options) {
   return nowYear
 }
 
+/**
+ * @param {string} content
+ * @param {string} tagName
+ * @returns {string[]}
+ */
 function splitParagraphsFromTag(content, tagName) {
   const regex = new RegExp(`<${tagName}\\b[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'gi')
   const out = []
@@ -182,6 +259,10 @@ function splitParagraphsFromTag(content, tagName) {
   return out
 }
 
+/**
+ * @param {unknown} text
+ * @returns {IngredientItem}
+ */
 function parseIngredientItem(text) {
   // Booklet/MODX lists end items with "," (and the last with ".") — strip the list
   // punctuation so `text`/`name` are clean for display and `array-contains` search.
@@ -212,6 +293,10 @@ function parseIngredientItem(text) {
   return { text: clean, amount, unit: first, name }
 }
 
+/**
+ * @param {unknown[]} lines
+ * @returns {string[]}
+ */
 function mergeSplitDecimalIngredientLines(lines) {
   const merged = []
   for (let i = 0; i < lines.length; i += 1) {
@@ -227,6 +312,10 @@ function mergeSplitDecimalIngredientLines(lines) {
   return merged
 }
 
+/**
+ * @param {unknown[]} lines
+ * @returns {IngredientItem[]}
+ */
 function parseIngredientLines(lines) {
   const merged = mergeSplitDecimalIngredientLines(lines)
   const out = []
@@ -243,7 +332,12 @@ function parseIngredientLines(lines) {
   return out.filter((item) => item.name)
 }
 
+/**
+ * @param {unknown} content
+ * @returns {IngredientGroup[]}
+ */
 function parseParagraphIngredientGroups(content) {
+  /** @type {IngredientGroup[]} */
   const out = []
   const sectionMatch = String(content ?? '').match(
     /<h[1-6][^>]*>\s*Hozz[aá]val[oó]k[^<]*<\/h[1-6]>([\s\S]*?)(?:<h[1-6][^>]*>\s*(?:A\s+recept\s+elk[eé]sz[íi]t[eé]se|Elk[eé]sz[íi]t[eé]s)\s*<\/h[1-6]>|$)/i
@@ -272,6 +366,10 @@ function parseParagraphIngredientGroups(content) {
   return out.filter((group) => group.items.length > 0)
 }
 
+/**
+ * @param {unknown} content
+ * @returns {string}
+ */
 function preInstructionContent(content) {
   const source = String(content ?? '')
   const match = source.match(
@@ -286,7 +384,7 @@ function preInstructionContent(content) {
  */
 function parseIngredientGroups(content) {
   const source = String(content ?? '')
-  const cleanIngredientSectionLabel = (sectionValue) => {
+  const cleanIngredientSectionLabel = (/** @type {unknown} */ sectionValue) => {
     const raw = String(sectionValue ?? '').replace(/\s+/g, ' ').trim()
     if (!raw) return null
     // FIREBASE.md: `section` is the text AFTER "Hozzávalók" (e.g. "15 szelethez (3 rúdhoz)"),
@@ -295,15 +393,20 @@ function parseIngredientGroups(content) {
     if (afterHozzavalok) return afterHozzavalok[1].trim() || null
     return raw
   }
-  const isLikelyIngredientHeading = (section) => {
+  const isLikelyIngredientHeading = (/** @type {unknown} */ section) => {
     const normalized = normalizeReadableText(section)
     if (!normalized) return false
     return /hozzaval/.test(normalized) || /\bhoz:?$/.test(normalized) || /\bhez:?$/.test(normalized)
   }
-  const hasMeasuredIngredientItems = (items) =>
+  const hasMeasuredIngredientItems = (/** @type {IngredientItem[]} */ items) =>
     items.some((item) => item.amount !== null || (typeof item.unit === 'string' && item.unit.trim()))
 
+  /**
+   * @param {string} htmlSource
+   * @returns {IngredientGroup[]}
+   */
   const parseGroupsFromSource = (htmlSource) => {
+    /** @type {IngredientGroup[]} */
     const groups = []
     const headingListRegex = /<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>\s*<(ul|ol)[^>]*>([\s\S]*?)<\/\2>/gi
     let match
@@ -357,6 +460,10 @@ function parseIngredientGroups(content) {
   return parseGroupsFromSource(instructionHtml)
 }
 
+/**
+ * @param {string} [label]
+ * @returns {NutritionValues}
+ */
 function emptyNutritionTable(label = DEFAULT_NUTRITION_LABEL) {
   return {
     label,
@@ -369,6 +476,7 @@ function emptyNutritionTable(label = DEFAULT_NUTRITION_LABEL) {
   }
 }
 
+/** @returns {Array<{ key: NutritionKey; header: RegExp; value: RegExp }>} */
 function nutritionFieldPatterns() {
   return [
     { key: 'energy', header: /ener/, value: /(?:\be(?:\.|nergia)?\b|energia|kcal)/i },
@@ -380,8 +488,14 @@ function nutritionFieldPatterns() {
   ]
 }
 
+/**
+ * @param {NutritionValues | null | undefined} table
+ * @returns {number}
+ */
 function countNutritionValues(table) {
-  return ['energy', 'protein', 'fat', 'saturatedFat', 'carbs', 'fiber'].filter((field) => {
+  /** @type {NutritionKey[]} */
+  const fields = ['energy', 'protein', 'fat', 'saturatedFat', 'carbs', 'fiber']
+  return fields.filter((field) => {
     const v = table?.[field]
     // `null`/`undefined` means “missing”, not “0”.
     if (v === null || v === undefined) return false
@@ -389,6 +503,10 @@ function countNutritionValues(table) {
   }).length
 }
 
+/**
+ * @param {string[][]} rows table rows → cell texts
+ * @returns {NutritionValues | null}
+ */
 function parseNutritionFromRows(rows) {
   const rowMeta = rows.map((cells) => cells.map((cell) => normalizeReadableText(cell)))
   const fieldDefs = nutritionFieldPatterns()
@@ -411,6 +529,10 @@ function parseNutritionFromRows(rows) {
   return countNutritionValues(table) > 0 ? table : null
 }
 
+/**
+ * @param {unknown} content
+ * @returns {NutritionValues[]}
+ */
 function parseNutritionFromText(content) {
   const textRows = []
   const paragraphRegex = /<(p|div|li)\b[^>]*>([\s\S]*?)<\/\1>/gi
@@ -445,6 +567,10 @@ function parseNutritionFromText(content) {
   return countNutritionValues(table) >= 2 ? [table] : []
 }
 
+/**
+ * @param {string} content
+ * @returns {NutritionValues[]}
+ */
 function parseNutritionTables(content) {
   const tables = []
   const tableRegex = /<table\b[\s\S]*?<\/table>/gi
@@ -472,6 +598,11 @@ function parseNutritionTables(content) {
   return parseNutritionFromText(content)
 }
 
+/**
+ * @param {ModxDoc | null | undefined} doc
+ * @param {{ allowDescription?: boolean }} [options]
+ * @returns {string}
+ */
 function deriveAuthor(doc, { allowDescription = true } = {}) {
   if (Array.isArray(doc?.tv?.szerzo) && doc.tv.szerzo.length > 0) {
     const first = doc.tv.szerzo[0]
@@ -497,6 +628,18 @@ function deriveAuthor(doc, { allowDescription = true } = {}) {
     .trim()
 }
 
+/**
+ * @param {{
+ *   year: number
+ *   id: string
+ *   sourcePath: string | undefined
+ *   categoryByKey: Map<string, string>
+ *   title: string
+ *   ingredientNames: string[]
+ *   instructions: string[]
+ *   predictCategory?: CategoryPredictor
+ * }} input
+ */
 function deriveCategoryDecision({
   year,
   id,
@@ -558,7 +701,12 @@ function deriveCategoryDecision({
   }
 }
 
+/**
+ * @param {unknown[]} values
+ * @returns {string[]}
+ */
 function uniqueByNormalized(values) {
+  /** @type {string[]} */
   const out = []
   const seen = new Set()
   for (const value of values) {
@@ -583,6 +731,10 @@ const NUTRITION_SHORTHAND_RE = /^\s*E\.?\s*:?\s*\d+(?:[.,]\d+)?\s*kcal\b/i
 const NUTRITION_PROSE_RE = /^\s*energia-?\s*és\s*t[áa]panyagtartal(?:om|ma)\b/i
 const VALUE_DISCLAIMER_RE = /^\s*A feltüntetett értékek\b[\s\S]*vonatkoznak\.?\s*$/i
 const INGREDIENTS_HEADER_RE = /^\s*Hozzávalók\b/i
+/**
+ * @param {string} text
+ * @returns {boolean}
+ */
 function isNonStepLine(text) {
   return (
     NUTRITION_SHORTHAND_RE.test(text) ||
@@ -592,6 +744,10 @@ function isNonStepLine(text) {
   )
 }
 
+/**
+ * @param {unknown} content
+ * @returns {string[]}
+ */
 function deriveInstructions(content) {
   // Drop image markup (e.g. the next dish's lead-in `<figure><figcaption>`), the
   // article's `alairas` signature (author + "Fotó: …" byline, sits at the end of the
@@ -631,6 +787,10 @@ function deriveInstructions(content) {
   return uniqueByNormalized(steps)
 }
 
+/**
+ * @param {unknown} content
+ * @returns {string[]}
+ */
 function htmlToTextLines(content) {
   if (!content) return []
   const text = decodeHtmlEntities(
@@ -648,6 +808,10 @@ function htmlToTextLines(content) {
     .filter(Boolean)
 }
 
+/**
+ * @param {unknown} content
+ * @returns {string}
+ */
 function deriveInstructionsHtml(content) {
   const headingRegex =
     /<h[1-6][^>]*>\s*(?:A\s+recept\s+elk[eé]sz[íi]t[eé]se|Elk[eé]sz[íi]t[eé]s)\s*<\/h[1-6]>([\s\S]*)/i
@@ -656,6 +820,10 @@ function deriveInstructionsHtml(content) {
   return match[1].trim()
 }
 
+/**
+ * @param {unknown} videoHtmlOrUrl
+ * @returns {RecipeVideo | undefined}
+ */
 function parseVideoObject(videoHtmlOrUrl) {
   const raw = String(videoHtmlOrUrl ?? '').trim()
   if (!raw) return undefined
@@ -672,6 +840,11 @@ function parseVideoObject(videoHtmlOrUrl) {
   return { src, poster: poster || null }
 }
 
+/**
+ * @param {ModxDoc | null | undefined} doc
+ * @param {unknown} content
+ * @returns {RecipeVideo | undefined}
+ */
 function deriveVideo(doc, content) {
   if (doc?.video && typeof doc.video === 'object') {
     const src = String(doc.video.src ?? '').trim()
@@ -689,9 +862,15 @@ function deriveVideo(doc, content) {
   return parseVideoObject(match[0])
 }
 
-/** Canonical `img` shape: card fields (`src`, `pos`, `ext`) + optional `alt`/`caption`. */
+/**
+ * Canonical `img` shape: card fields (`src`, `pos`, `ext`) + optional `alt`/`caption`.
+ * @param {unknown} src
+ * @param {{ pos?: unknown; ext?: unknown; alt?: string; caption?: string | null }} [options]
+ * @returns {RecipeCardImage | null}
+ */
 function cardImgFromSrc(src, { pos, ext, alt, caption } = {}) {
   if (!src || typeof src !== 'string') return null
+  /** @type {RecipeCardImage} */
   const img = {
     src,
     pos: (typeof pos === 'string' && pos) || '50% 40%',
@@ -703,6 +882,10 @@ function cardImgFromSrc(src, { pos, ext, alt, caption } = {}) {
   return img
 }
 
+/**
+ * @param {ModxDoc | null | undefined} doc
+ * @returns {RecipeCardImage | null}
+ */
 function deriveImg(doc) {
   if (doc?.img && typeof doc.img === 'object' && typeof doc.img.src === 'string') {
     return cardImgFromSrc(doc.img.src, {
@@ -751,6 +934,10 @@ function deriveSearchTerms({ title, ingredientNames, subRecipeTitles = [] }) {
   return uniqueByNormalized(words)
 }
 
+/**
+ * @param {unknown} unitValue
+ * @returns {string}
+ */
 function normalizeServingUnit(unitValue) {
   const key = normalizeReadableText(unitValue).replace(/\./g, '')
   const unitMap = new Map([
@@ -767,7 +954,11 @@ function normalizeServingUnit(unitValue) {
   return unitMap.get(key) || key || 'adag'
 }
 
-/** "3 rúdhoz" → "3 rúd"; anything else (e.g. "18×27 cm-es tepsi") is kept as written. */
+/**
+ * "3 rúdhoz" → "3 rúd"; anything else (e.g. "18×27 cm-es tepsi") is kept as written.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
 function cleanServingParenthetical(value) {
   const raw = String(value ?? '').replace(/\s+/g, ' ').trim()
   if (!raw) return null
@@ -781,6 +972,10 @@ function cleanServingParenthetical(value) {
   return raw
 }
 
+/**
+ * @param {unknown} value
+ * @returns {{ amount: number; unit: string } | null}
+ */
 function parseServingsFromText(value) {
   const text = normalizeReadableText(value)
   if (!text) return null
@@ -802,6 +997,10 @@ function parseServingsFromText(value) {
   return { amount, unit }
 }
 
+/**
+ * @param {{ ingredientGroups: IngredientGroup[]; content: string; nutritionTables: NutritionValues[] }} input
+ * @returns {{ amount: number; unit: string }}
+ */
 function deriveServings({ ingredientGroups, content, nutritionTables }) {
   for (const group of ingredientGroups) {
     const parsed = parseServingsFromText(group?.section ?? '')
@@ -822,17 +1021,29 @@ function deriveServings({ ingredientGroups, content, nutritionTables }) {
   return { amount: 0, unit: '' }
 }
 
-/** Magazine-style main ingredients are usually an `<h2>` whose text starts with Hozzávalók. */
+/**
+ * Magazine-style main ingredients are usually an `<h2>` whose text starts with Hozzávalók.
+ * @param {unknown} content
+ * @returns {boolean}
+ */
 function hasMainStyleHozzavalokH2(content) {
   return /<h2\b[^>]*>\s*Hozzávalók/i.test(String(content ?? ''))
 }
 
+/**
+ * @param {unknown} content
+ * @returns {boolean}
+ */
 function hasExplicitInstructionHeading(content) {
   return /<h[1-6][^>]*>\s*(?:A\s+recept\s+elk[eé]sz[íi]t[eé]se|Elk[eé]sz[íi]t[eé]s)\s*<\/h[1-6]>/i.test(
     String(content ?? '')
   )
 }
 
+/**
+ * @param {unknown} content
+ * @returns {{ subRecipes: import('./receptsarok').SubRecipe[]; fallbackInstructionLines: string[]; mainContentHtml: string | null }}
+ */
 function deriveSubRecipes(content) {
   const source = String(content ?? '')
   const preInstruction = source.split(
@@ -843,21 +1054,21 @@ function deriveSubRecipes(content) {
   const useH2OnlySubrecipeHeadings =
     !hasMainStyleHozzavalokH2(source) && !hasExplicitInstructionHeading(source)
 
-  const hasLinkOnlyList = (html) => {
+  const hasLinkOnlyList = (/** @type {unknown} */ html) => {
     const liMatches = [...String(html ?? '').matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)]
     if (liMatches.length === 0) return false
     const linkLiCount = liMatches.filter((li) => /<a\b/i.test(li[1])).length
     return linkLiCount > 0 && linkLiCount === liMatches.length
   }
 
-  const hasIngredientLikeItems = (ingredientGroups) =>
+  const hasIngredientLikeItems = (/** @type {IngredientGroup[]} */ ingredientGroups) =>
     ingredientGroups.some((group) =>
       group.items.some((item) => item.amount !== null || (typeof item.unit === 'string' && item.unit.trim()))
     )
 
   const subRecipes = []
   const fallbackInstructionLines = []
-  const blockToInstructionLines = (title, blockHtml) => {
+  const blockToInstructionLines = (/** @type {string} */ title, /** @type {string} */ blockHtml) => {
     const lines = htmlToTextLines(blockHtml)
     const heading = String(title ?? '').trim()
     if (!heading && lines.length === 0) return []
@@ -866,7 +1077,12 @@ function deriveSubRecipes(content) {
   const headingRegex = useH2OnlySubrecipeHeadings
     ? /<h2\b[^>]*>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2\b[^>]*>|$)/gi
     : /<h([2-5])[^>]*>([\s\S]*?)<\/h\1>([\s\S]*?)(?=<h[2-5][^>]*>|$)/gi
-  const parseSubRecipeBlock = (title, blockHtml, image = /** @type {{ src: string, alt: string } | null} */ (null)) => {
+  /**
+   * @param {string} title
+   * @param {string} blockHtml
+   * @param {{ src: string, alt: string } | null} [image]
+   */
+  const parseSubRecipeBlock = (title, blockHtml, image = null) => {
     const titleKey = normalizeText(title)
     if (!titleKey || /hozzavalok|elkeszites/.test(titleKey)) return null
     if (/tovabbi\s+recept|kapcsolodo|ajanlott/.test(titleKey)) return null
@@ -903,7 +1119,12 @@ function deriveSubRecipes(content) {
     }
   }
 
-  const appendParsedBlock = (title, blockHtml, image = /** @type {{ src: string, alt: string } | null} */ (null)) => {
+  /**
+   * @param {string} title
+   * @param {string} blockHtml
+   * @param {{ src: string, alt: string } | null} [image]
+   */
+  const appendParsedBlock = (title, blockHtml, image = null) => {
     const parsed = parseSubRecipeBlock(title, blockHtml, image)
     if (!parsed) return
     if (parsed.subRecipe) {
@@ -997,7 +1218,8 @@ function deriveSubRecipes(content) {
       /<h[1-6][^>]*>\s*(?:A\s+recept\s+elk[eé]sz[íi]t[eé]se|Elk[eé]sz[íi]t[eé]s)\s*<\/h[1-6]>/i
     )
     if (instructionHeadingMatch) {
-      const tailStart = instructionHeadingMatch.index + instructionHeadingMatch[0].length
+      // A non-global `match` always sets `index`; `?? 0` only satisfies the type checker.
+      const tailStart = (instructionHeadingMatch.index ?? 0) + instructionHeadingMatch[0].length
       const tail = source.slice(tailStart)
       // First dish-like heading in the tail decides the block level (h2 in booklet HTML).
       const headingProbe = /<h([2-5])\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi
@@ -1046,6 +1268,9 @@ function deriveSubRecipes(content) {
 /**
  * HTML is a multi-recipe collection (e.g. several `<h2>Dish name</h2>` blocks with table + ingredients + steps),
  * with no single parent recipe skeleton.
+ * @param {unknown} content
+ * @param {unknown[]} subRecipes
+ * @returns {boolean}
  */
 function isOnlyStandaloneRecipeCollection(content, subRecipes) {
   if (!Array.isArray(subRecipes) || subRecipes.length < 2) return false
@@ -1055,6 +1280,10 @@ function isOnlyStandaloneRecipeCollection(content, subRecipes) {
   return true
 }
 
+/**
+ * @param {unknown} title
+ * @returns {string}
+ */
 function idSlugFromRecipeTitle(title) {
   const key = normalizeText(String(title ?? ''))
     .replace(/\s+/g, '-')
@@ -1068,6 +1297,8 @@ function idSlugFromRecipeTitle(title) {
  *   "Margit tészta (45 darab)" → { title: "Margit tészta", servings: { amount: 45, unit: "darab" } }
  * Returns `servings: null` when there is no recognised "(N unit)" yield (so a real
  * parenthetical like "Csirke (sült)" is left in the title).
+ * @param {unknown} title
+ * @returns {{ title: string; servings: { amount: number; unit: string } | null }}
  */
 function extractTitleServings(title) {
   const m = String(title ?? '').match(
@@ -1098,14 +1329,7 @@ function applyPhotoCredit(recipe, content) {
  *   id?: string
  *   categoryByKey: Map<string, string>
  *   recipeModxIds?: ReadonlySet<number>
- *   predictCategory?: (input: { title?: string; ingredientNames?: string[]; instructions?: string[] }) => {
- *     resolved: boolean
- *     category: string | null
- *     confidence?: number
- *     margin?: number
- *     matchedFeatures?: Array<{ feature: string; score: number }>
- *     reason?: string
- *   }
+ *   predictCategory?: CategoryPredictor
  * }} options
  * @returns {Array<{ recipe: Recipe, categoryDecision: object }>}
  */
@@ -1222,14 +1446,7 @@ function timestampFromUnix(value, fallback) {
  *   id?: string
  *   categoryByKey: Map<string, string>
  *   recipeModxIds?: ReadonlySet<number>
- *   predictCategory?: (input: { title?: string; ingredientNames?: string[]; instructions?: string[] }) => {
- *     resolved: boolean
- *     category: string | null
- *     confidence?: number
- *     margin?: number
- *     matchedFeatures?: Array<{ feature: string; score: number }>
- *     reason?: string
- *   }
+ *   predictCategory?: CategoryPredictor
  * }} options
  */
 export function buildRecipeFromModxDoc(doc, options) {

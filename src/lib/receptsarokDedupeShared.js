@@ -5,6 +5,11 @@ import { normalizeText } from './modxToRsParser.js'
  * @property {string} id
  * @property {number} year
  * @property {string | null | undefined} [author]
+ * @property {boolean} [published]
+ * @property {number | null} [sourceModxId]
+ * @property {Array<{
+ *   items?: Array<{ name?: string | null; text?: string | null } | null> | null
+ * } | null> | null | undefined} [ingredientGroups]
  * @property {string | { src?: string | null } | null | undefined} [video]
  * @property {Array<{
  *   energy?: number | null
@@ -26,8 +31,26 @@ import { normalizeText } from './modxToRsParser.js'
  * }> | null | undefined} [subRecipes]
  */
 
-const NUTRITION_KEYS = ['energy', 'protein', 'fat', 'saturatedFat', 'carbs', 'fiber']
+/**
+ * @typedef {{
+ *   energy?: number | null
+ *   protein?: number | null
+ *   fat?: number | null
+ *   saturatedFat?: number | null
+ *   carbs?: number | null
+ *   fiber?: number | null
+ * }} NutritionTableLike
+ */
 
+/** @typedef {'author' | 'video' | 'nutrition' | 'year' | 'id'} DedupeReason */
+
+const NUTRITION_KEYS = /** @type {const} */ (['energy', 'protein', 'fat', 'saturatedFat', 'carbs', 'fiber'])
+
+/**
+ * @param {string} value
+ * @param {(value: unknown) => string} normalizeTextFn
+ * @returns {string[]}
+ */
 function tokenizeTitle(value, normalizeTextFn) {
   return normalizeTextFn(value).split(/\s+/).filter(Boolean)
 }
@@ -99,6 +122,10 @@ export function publishedRecipesByAliasId(recipes, id) {
   return recipes.filter((recipe) => recipe.published !== false && String(recipe.id) === alias)
 }
 
+/**
+ * @param {Array<NutritionTableLike | null> | null | undefined} tables
+ * @returns {number}
+ */
 function countNutritionValuesFromTables(tables) {
   if (!Array.isArray(tables)) return 0
   let count = 0
@@ -214,6 +241,13 @@ export function scoresFor(recipe) {
  * @template {CandidateLike} T
  * @param {T} a
  * @param {T} b
+ * @returns {{
+ *   winner: T
+ *   loser: T
+ *   reason: DedupeReason
+ *   winnerScores: ReturnType<typeof scoresFor>
+ *   loserScores: ReturnType<typeof scoresFor>
+ * }}
  */
 export function compareRecipeCandidates(a, b) {
   const aScores = scoresFor(a)
@@ -300,7 +334,7 @@ export function chooseWinner(candidates) {
     return { winner: null, reason: null }
   }
   let winner = candidates[0]
-  /** @type {'author' | 'video' | 'nutrition' | 'year' | 'id'} */
+  /** @type {DedupeReason} */
   let reason = 'id'
   for (let i = 1; i < candidates.length; i += 1) {
     const result = compareRecipeCandidates(winner, candidates[i])

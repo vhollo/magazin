@@ -1,19 +1,6 @@
 import { decodeHtmlEntities } from './htmlEntities.js'
 
 /**
- * Author byline from a magazine article's signature block:
- *   <p class="alairas">Név<span>www.example.hu</span></p>
- * Returns the text BEFORE the `<span>` (the name), with the web address dropped
- * and HTML entities decoded.
- *
- * Used as a fallback in the recipe parser's `deriveAuthor` for multi-recipe
- * collection articles (e.g. `recept-sarok`) whose dishes carry no `szerzo` TV or
- * description author — the only byline is this footer signature.
- *
- * @param {string} [html]
- * @returns {string}
- */
-/**
  * Photo credit from an article's `alairas` byline → "Fotó: Szecsődi Balázs".
  * Many features sign the photographer alongside the author
  * (`<p class="alairas">Béki János <br>Fotó: Szecsődi Balázs</p>`); that credit
@@ -47,6 +34,19 @@ export function extractReceptjeAuthor(html) {
   return decodeHtmlEntities(m[1]).replace(/\s+/g, ' ').trim()
 }
 
+/**
+ * Author byline from a magazine article's signature block:
+ *   <p class="alairas">Név<span>www.example.hu</span></p>
+ * Returns the text BEFORE the `<span>` (the name), with the web address dropped
+ * and HTML entities decoded.
+ *
+ * Used as a fallback in the recipe parser's `deriveAuthor` for multi-recipe
+ * collection articles (e.g. `recept-sarok`) whose dishes carry no `szerzo` TV or
+ * description author — the only byline is this footer signature.
+ *
+ * @param {string} [html]
+ * @returns {string}
+ */
 export function extractAlairasAuthor(html) {
   const block = String(html ?? '').match(/<p[^>]*class="alairas"[^>]*>([\s\S]*?)<\/p>/i)
   if (!block) return ''

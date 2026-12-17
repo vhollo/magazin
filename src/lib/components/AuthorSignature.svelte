@@ -18,8 +18,8 @@
     decodeHtmlEntities(value ?? "");
 
   /** `https://…` / `//…` links leave the site, so they open in a new tab. */
-  const newTab = (/** @type {string} */ url) =>
-    /^(https?:)?\/\//i.test(url) ? "_blank" : undefined;
+  const newTab = (/** @type {string | undefined} */ url) =>
+    /^(https?:)?\/\//i.test(url ?? "") ? "_blank" : undefined;
 
   $: photo = authorPhotoUrl(author?.photo);
   $: titulus = [author?.title, ...(author?.affiliations ?? [])].filter(Boolean);
