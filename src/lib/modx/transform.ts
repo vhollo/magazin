@@ -3,7 +3,7 @@ import { fromHtmlEntities } from '../utils/index';
 import { decodeHtmlEntities } from '../htmlEntities.js';
 import { extractLinkedModxIds } from '../modxLinkedRecipes.js';
 import { extractJuniorFields, stripJuniorFields } from './juniorFields.js';
-import { authorNameKey } from '../authorMatch.js';
+import { createAuthorResolver, type NewAuthorRecord } from '../authorMatch.js';
 
 export interface TemplateVariable {
 	tmplvarid: number;
@@ -69,6 +69,12 @@ export interface ModxTransformDeps {
 	tmplvarContentvalues: TemplateVariable[];
 	/** `authors/{slug}` records — the source of truth for bylines (see `collections/authors`). */
 	authors: AuthorRecord[];
+	/**
+	 * Create a minimal author record for a `szerzo` token that matches none
+	 * (`createAuthorResolver` in `$lib/authorMatch.js`). The caller must write
+	 * `takeNewAuthors()` to `authors/{slug}`, or the doc links to a missing profile.
+	 */
+	createMissingAuthors?: boolean;
 	/** Returns the current full document list (for path resolution and MODX links). */
 	getEveryDocs: () => ModxDoc[];
 	redirectMaps?: ReceptsarokRedirectMaps;
@@ -101,6 +107,8 @@ export interface ModxTransform {
 	setReceptsarokRedirect: (doc: ModxDoc, fallbackRedirect?: string) => void;
 	setReferenceRedirect: (doc: ModxDoc) => void;
 	isReferenceDoc: (doc: ModxDoc) => boolean;
+	/** Author records created since the last call (only with `createMissingAuthors`). */
+	takeNewAuthors: () => NewAuthorRecord[];
 }
 
 type RedirectManifestEntry = {
@@ -357,27 +365,16 @@ export function createModxTransform(deps: ModxTransformDeps): ModxTransform {
 		publicBaseUrl,
 		tmplvarContentvalues,
 		authors,
+		createMissingAuthors = false,
 		getEveryDocs,
 		redirectMaps,
 		debugUnresolvedParents = false,
 		linkTargetPath
 	} = deps;
 
-	/**
-	 * `szerzo` TV value → author record. The TV is a free-text field an editor
-	 * types by hand, so three spellings have to resolve: the slug (what the
-	 * migration writes), the pre-migration token, and the plain name.
-	 */
-	const authorByKey = new Map<string, AuthorRecord>();
-	// Same key as recipe bylines use (`$lib/authorMatch.js`).
-	const authorKey = authorNameKey;
-	for (const author of authors) {
-		if (!author?.slug) continue;
-		authorByKey.set(author.slug, author);
-		for (const key of [author.displayName, author.name, ...(author.legacyTokens ?? [])]) {
-			if (key) authorByKey.set(authorKey(key), author);
-		}
-	}
+	// `szerzo` TV value → author records: slug, legacy token, typed-in name or a
+	// prefix variant all resolve (same keys recipe bylines use, `$lib/authorMatch.js`).
+	const authorResolver = createAuthorResolver(authors, { createMissing: createMissingAuthors });
 
 	const findPath = (doc: ModxDoc): ModxDoc => {
 		if (!doc.path) {
@@ -449,20 +446,10 @@ export function createModxTransform(deps: ModxTransformDeps): ModxTransform {
 		}
 
 		// Authors: the TV holds one token per author, resolved onto an `authors/{slug}`
-		// record. A token with no record (an author who never had a chunk) still shows
-		// up as a byline — just as a plain name, with no profile to link to.
-		doc.tv.szerzo = [];
+		// record. A token with no record gets one when `createMissingAuthors` is on (the
+		// sync); otherwise it shows up as a plain-name byline with no profile link.
 		const authorTokens = tvs.find((tv) => tv.tmplvarid == 18)?.value.split(' ') || [];
-
-		for (const token of authorTokens) {
-			if (!token) continue;
-			const author = authorByKey.get(token) ?? authorByKey.get(authorKey(token));
-			const entry: DocAuthor = {
-				slug: author?.slug ?? '',
-				name: author?.displayName || token.replaceAll('_', ' ').normalize('NFC')
-			};
-			doc.tv.szerzo.push(entry);
-		}
+		doc.tv.szerzo = authorResolver.resolve(authorTokens) as DocAuthor[];
 		const authorSlugs = [
 			...new Set((doc.tv.szerzo as DocAuthor[]).map((sz) => sz.slug).filter(Boolean))
 		];
@@ -794,6 +781,7 @@ export function createModxTransform(deps: ModxTransformDeps): ModxTransform {
 		referenceDocFields,
 		setReceptsarokRedirect,
 		setReferenceRedirect,
-		isReferenceDoc
+		isReferenceDoc,
+		takeNewAuthors: () => authorResolver.takeCreated()
 	};
 }

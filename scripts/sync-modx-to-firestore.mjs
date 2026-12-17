@@ -46,6 +46,7 @@ import { syncRecipeAuthorSlugs } from './lib/recipe-author-slugs.mjs'
 import { modxLinkTargetIds, loadLinkTargetPaths } from './lib/modx-link-targets.mjs'
 import { bumpRecipesRevision } from './lib/recipes-revision.mjs'
 import { writeCollections } from './lib/magazine-collections.mjs'
+import { createAuthorRecords, rebuildAuthorsAggregate } from './lib/authors-firestore.mjs'
 import {
   loadProjectionDocsForSync,
   uploadProjectionSnapshot,
@@ -1325,6 +1326,9 @@ async function main() {
     publicBaseUrl: PUBLIC_BASE_URL,
     tmplvarContentvalues,
     authors,
+    // An author named in a `szerzo` TV with no record gets a minimal one, so every
+    // byline links to a profile and has a card on /szerzok (written below).
+    createMissingAuthors: true,
     getEveryDocs: () => [...workingById.values()],
     redirectMaps,
     debugUnresolvedParents: process.env.SYNC_DEBUG_PATHS === '1',
@@ -1370,6 +1374,9 @@ async function main() {
     await loadExistingRedirectsForChanged(firestore, workingById, changedIds)
   readCounts.redirects += redirectReads
 
+  /** @type {string[]} `authors/{slug}` records created from `szerzo` TV values */
+  const createdAuthorSlugs = []
+
   for (const rawRow of rowsToProcess) {
     if (!changedIds.has(rawRow.id)) continue
     const result = await processRow(
@@ -1412,6 +1419,19 @@ async function main() {
     } else {
       skipped++
     }
+    // Right after the doc that links to them, so a failed run never leaves a
+    // byline pointing at a missing record for long.
+    const newAuthors = modxTransform.takeNewAuthors()
+    if (newAuthors.length) {
+      const slugs = await createAuthorRecords(firestore, newAuthors)
+      createdAuthorSlugs.push(...slugs)
+      authors.push(...newAuthors)
+      for (const slug of slugs) console.log(`  created authors/${slug} (szerzo TV)`)
+    }
+  }
+  if (createdAuthorSlugs.length) {
+    // The site reads only the aggregate; `writeCollections` adds the article counts.
+    await rebuildAuthorsAggregate(firestore)
   }
 
   // Schedule writes without a MODX row: articles the CMS had parked and whose
@@ -1714,6 +1734,10 @@ async function main() {
   }
   if (deleted > 0) {
     purgePaths.push('/', ...Object.keys(collectionsMod.collectionQueries))
+  }
+  // A new author record adds a card to the index and a profile page.
+  if (createdAuthorSlugs.length) {
+    purgePaths.push('/szerzok', ...createdAuthorSlugs.map((slug) => `/szerzok/${slug}`))
   }
 
   let redirectRefreshUpdated = 0

@@ -18,6 +18,7 @@
 		"db:studio": "drizzle-kit studio",
 		"authors:extract": "tsx scripts/extract-authors-from-modx.mjs",
 		"authors:retag": "tsx scripts/retag-modx-authors.mjs",
+		"authors:create-missing": "node scripts/create-missing-authors.mjs",
 		"recipes:category:patterns": "node scripts/build-recipe-category-patterns.mjs",
 		"recipes:category:eval": "node scripts/eval-recipe-category-patterns.mjs",
 		"recipes:review:export": "node scripts/export-magazin-recipe-category-review.mjs",

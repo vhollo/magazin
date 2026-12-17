@@ -21,79 +21,17 @@ import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getFirestoreDb } from './lib/firebase-admin.mjs'
+import { AUTHORS_COLLECTION, rebuildAuthorsAggregate } from './lib/authors-firestore.mjs'
 
 const apply = process.argv.includes('--apply')
 const force = process.argv.includes('--force')
 const collectionOnly = process.argv.includes('--collection-only')
 
 const AUTHORS_PATH = path.resolve(process.cwd(), 'scripts/data/authors.json')
-const AUTHORS_COLLECTION = 'authors'
-const TARGET_DOC = 'collections/authors'
-
-const FIRESTORE_SOFT_LIMIT_BYTES = 900 * 1024
 const BATCH_LIMIT = 400
 
-/** Fields the aggregate carries — everything the site renders, plus the token map. */
-const AGGREGATE_FIELDS = [
-  'slug',
-  'name',
-  'prefix',
-  'displayName',
-  'title',
-  'affiliations',
-  'cv',
-  'quote',
-  'photo',
-  'links',
-  'email',
-  'support',
-  'role',
-  'published',
-  'articleCount',
-  'legacyTokens',
-]
-
-function pickAggregateFields(author) {
-  const out = {}
-  for (const field of AGGREGATE_FIELDS) {
-    const value = author[field]
-    if (value === undefined) continue
-    out[field] = value
-  }
-  return out
-}
-
-function approxDocSize(value) {
-  return Buffer.byteLength(JSON.stringify(value), 'utf8')
-}
-
 /** @param {import('firebase-admin/firestore').Firestore} firestore */
-async function rebuildAggregate(firestore) {
-  const snapshot = await firestore.collection(AUTHORS_COLLECTION).get()
-  const authors = snapshot.docs
-    .map((doc) => pickAggregateFields(doc.data()))
-    .filter((author) => typeof author.slug === 'string' && author.slug)
-    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'hu'))
-
-  const target = {
-    authors,
-    count: authors.length,
-    generatedAt: new Date().toISOString(),
-  }
-  const size = approxDocSize(target)
-  const flag = size > FIRESTORE_SOFT_LIMIT_BYTES ? ' ⚠ NEAR 1 MiB' : ''
-  console.log(`${TARGET_DOC}: ${authors.length} szerző, ≈ ${size} bájt${flag}`)
-
-  if (!apply) {
-    console.log('Dry run — az aggregátum nem íródott ki.')
-    return
-  }
-  const [collectionId, docId] = TARGET_DOC.split('/')
-  // merge: `articleCounts` on the same doc is written by the magazine sync
-  // (`writeCollections`); a plain set() would wipe it until the next sync.
-  await firestore.collection(collectionId).doc(docId).set(target, { merge: true })
-  console.log(`írva: ${TARGET_DOC}`)
-}
+const rebuildAggregate = (firestore) => rebuildAuthorsAggregate(firestore, { apply })
 
 async function main() {
   const firestore = getFirestoreDb()
