@@ -1,7 +1,7 @@
 <script>
   // Author index — the public face of the `authors` collection.
   import Search from "$lib/components/Search.svelte";
-  import Nav2 from '$lib/components/Nav2.svelte'
+  import Nav2 from "$lib/components/Nav2.svelte";
   import { decodeHtmlEntities } from "$lib/htmlEntities.js";
   import { authorPhotoUrl } from "$lib/authors";
 
@@ -27,7 +27,12 @@
     authors.map((author) => [
       author.slug,
       fold(
-        [author.displayName, author.name, author.title, ...(author.affiliations ?? [])]
+        [
+          author.displayName,
+          author.name,
+          author.title,
+          ...(author.affiliations ?? []),
+        ]
           .filter(Boolean)
           .join(" "),
       ),
@@ -36,7 +41,9 @@
   $: terms = fold(query).split(/\s+/).filter(Boolean);
   $: shown = terms.length
     ? authors.filter((author) =>
-        terms.every((term) => (haystacks.get(author.slug) ?? "").includes(term)),
+        terms.every((term) =>
+          (haystacks.get(author.slug) ?? "").includes(term),
+        ),
       )
     : authors;
 </script>
@@ -99,18 +106,22 @@
               >{decode(author.displayName)}</span
             >
             {#if author.title}
-              <small class="block text-base-content/70">{decode(author.title)}</small>
+              <small class="block text-base-content/70"
+                >{decode(author.title)}</small
+              >
             {/if}
             {#if author.articleCount || author.recipeCount}
               <!-- Counts sit in the bottom-right corner, one capsule each. -->
               <span class="mt-auto flex flex-wrap justify-end gap-1 pt-2">
                 {#if author.articleCount}
-                  <small class="rounded-full bg-base-300 px-2.5 py-0.5 text-xs text-base-content/80"
+                  <small
+                    class="rounded-full bg-base-300 px-2.5 py-0.5 text-xs text-base-content/80"
                     >{author.articleCount} cikk</small
                   >
                 {/if}
                 {#if author.recipeCount}
-                  <small class="rounded-full bg-base-300 px-2.5 py-0.5 text-xs text-base-content/80"
+                  <small
+                    class="rounded-full bg-base-300 px-2.5 py-0.5 text-xs text-base-content/80"
                     >{author.recipeCount} recept</small
                   >
                 {/if}
@@ -124,7 +135,7 @@
 
   {#if terms.length && !shown.length}
     <p class="py-8 text-base-content/70">
-      Nincs találat erre: <strong>{query}</strong>. Próbáld a szerző vezetéknevével.
+      Nincs találat erre: <strong>{query}</strong>.
     </p>
   {/if}
 </main>
