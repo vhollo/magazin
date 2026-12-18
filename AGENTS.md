@@ -921,6 +921,8 @@ document without a re-sync and lands in the SSR HTML (no hydration reflow, works
 
 Source data — Firestore `recipes/{year}-{id}` (one doc per recipe, keyed by `recipeSlug()` from `receptsarok.ts`) + `categories/{id}` collection — is **uploaded by `npm run sync:recipes:apply`** from `src/lib/data/recipes.json`. The aggregate UI docs above are then computed and written by `npm run sync:rs-collections:apply`.
 
+**Unpublished recipe → 404, or 308 with `redirectTo`.** `getReceptsarokRecipe` returns `{ ok: false }` for `published: false`, and the detail route answers 404. When the unpublished recipe also carries **`redirectTo: "{year}-{id}"`** (the key of the recipe that replaces it), the result is `{ ok: false, redirect }` and `/receptsarok/[year]/[id]/+page.server.ts` answers **308** to that recipe — no extra read, the field rides on the doc the route already loads. Use it when a duplicate is unpublished after its URL was live (first case 2026-12-18: `2026-voroskaposzta-kremleves`, created by the sync from MODX doc 4569, a copy of doc 4349 → `2025-voroskaposzta-kremleves`). Set it in `recipes.json` and on `recipes/{key}` (merge write). Dedupe (`recipes:dedupe:internal:apply-local`) does not set it.
+
 Fallbacks: if any aggregate doc is missing, the helpers fall back to `getRecipes()` / `getPatika()` (which themselves read JSON in production, Firestore in dev/build) so the site keeps working during transition.
 
 Types and constants defined in `src/lib/receptsarok.ts`.

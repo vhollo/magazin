@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types'
-import { error } from '@sveltejs/kit'
+import { error, redirect } from '@sveltejs/kit'
 import { getReceptsarokRecipe } from '$lib/receptsarokFirestore'
 import { getAuthorsBySlugs } from '$lib/magazine/authorsCache'
 import {
@@ -18,6 +18,7 @@ export const load: PageServerLoad = async ({ params }) => {
   const id = decodeURIComponent(params.id)
   const result = await getReceptsarokRecipe(year, id)
   if (!result.ok) {
+    if (result.redirect) redirect(308, result.redirect)
     error(404, { message: `Recept nem található: ${params.year}/${params.id}` })
   }
   const recipe = result.recipe

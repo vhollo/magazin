@@ -242,7 +242,13 @@ export async function buildReceptsarokTeasers(): Promise<ReceptsarokTeasersDoc> 
  */
 export type RecipeDetailResult =
 	| { ok: true; recipe: Recipe; isFree: boolean }
-	| { ok: false };
+	| { ok: false; redirect?: string };
+
+/** `{year}-{id}` recipe key → `/receptsarok/{year}/{id}`; null when malformed. */
+function recipeKeyToPath(key: string): string | null {
+	const match = /^(\d{4})-(.+)$/.exec(key);
+	return match ? `/receptsarok/${match[1]}/${match[2]}` : null;
+}
 
 export async function getReceptsarokRecipe(
 	year: number,
@@ -262,7 +268,13 @@ export async function getReceptsarokRecipe(
 		raw = all.find((r) => r.year === year && r.id === id) ?? null;
 	}
 
-	if (!raw || (raw as RecipePublished).published === false) return { ok: false };
+	if (!raw) return { ok: false };
+	if ((raw as RecipePublished).published === false) {
+		// An unpublished duplicate can name the recipe that replaces it (`redirectTo`),
+		// so its old URL keeps working instead of turning into a 404.
+		const redirect = raw.redirectTo ? recipeKeyToPath(raw.redirectTo) : null;
+		return redirect ? { ok: false, redirect } : { ok: false };
+	}
 
 	const isFree = isRecipeFree(raw);
 	const withFree: Recipe = { ...raw, free: isFree };

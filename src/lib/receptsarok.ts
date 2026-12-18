@@ -138,6 +138,11 @@ export interface Recipe {
   createdAt: string
   updatedAt: string
   published?: boolean
+  /**
+   * Only on an unpublished recipe: the `{year}-{id}` key of the recipe that replaces it.
+   * `/receptsarok/{year}/{id}` then answers 308 to that recipe instead of 404.
+   */
+  redirectTo?: string
   free?: boolean
   video?: RecipeVideo | string
   sourceModxId?: number
