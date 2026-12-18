@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T14:41:04.834Z",
+  "generatedAt": "2026-12-18T09:35:29.521Z",
   "sourceDocs": "sync worker (dynamic match + existing manifest)",
   "sourceRecipes": "src/lib/data/recipes.json",
   "entries": [
@@ -2420,6 +2420,12 @@
       "path": "cikkek/diabetes/2604/csaladi-kedvencek/voroslencse-leves",
       "year": 2026,
       "id": "voroslencse-leves"
+    },
+    {
+      "modxContentId": 4575,
+      "path": "cikkek/diabetes/2606/karacsonyi-menu/sutotokos-kremes",
+      "year": 2025,
+      "id": "sutotokos-kremes"
     },
     {
       "modxContentId": 4569,
